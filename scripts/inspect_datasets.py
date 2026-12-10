@@ -43,3 +43,7 @@ with np.load(root / "deepxde/heat_eq_data.npz") as data:
     print("\nNPZ ARRAYS:")
     for key in data.files:
         print(key, ":", data[key].shape)
+
+
+
+
