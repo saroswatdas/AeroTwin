@@ -1,49 +1,25 @@
-
+"""Inspect optional local datasets without assuming their availability or schema."""
 from pathlib import Path
-import pandas as pd
 import numpy as np
-
-root = Path("datasets")
-
-# Inspect all dataset files
-for folder in ["unsteady-heat", "agentfem", "deepxde"]:
-    print("\n" + "=" * 60)
-    print("DATASET:", folder.upper())
-    print("=" * 60)
-
-    files = [
-        f for f in (root / folder).rglob("*")
-        if f.is_file() and ".cache" not in f.parts
-    ]
-
-    print("Total files:", len(files))
-    print("Total size:", round(
-        sum(f.stat().st_size for f in files) / 1024**2, 2
-    ), "MB")
-
-    for file in files[:20]:
-        print(file.relative_to(root))
-
-# Inspect DeepXDE CSV
-df = pd.read_csv(root / "deepxde/heat_eq_data.csv")
-
-print("\nDEEPXDE DATA SUMMARY")
-print("Shape:", df.shape)
-print("\nFirst five rows:")
-print(df.head())
-
-print("\nMissing values:")
-print(df.isnull().sum())
-
-print("\nStatistical summary:")
-print(df.describe())
-
-# Inspect NumPy arrays
-with np.load(root / "deepxde/heat_eq_data.npz") as data:
-    print("\nNPZ ARRAYS:")
-    for key in data.files:
-        print(key, ":", data[key].shape)
+import pandas as pd
 
 
+def inspect(root=Path("datasets")):
+    for folder in ("unsteady-heat", "agentfem", "deepxde", "ls89"):
+        path = root / folder
+        files = [p for p in path.rglob("*") if p.is_file() and ".cache" not in p.parts] if path.exists() else []
+        print(f"{folder}: {len(files)} files; {sum(p.stat().st_size for p in files) / 1024**2:.2f} MB")
+        for file in files[:20]:
+            print(" ", file.relative_to(root))
+    csv = root / "deepxde/heat_eq_data.csv"
+    if csv.exists():
+        frame = pd.read_csv(csv)
+        print("Benchmark CSV:", frame.shape, "missing:", frame.isna().sum().to_dict())
+    npz = root / "deepxde/heat_eq_data.npz"
+    if npz.exists():
+        with np.load(npz, allow_pickle=False) as data:
+            print("Benchmark NPZ:", {key: data[key].shape for key in data.files})
 
 
+if __name__ == "__main__":
+    inspect()

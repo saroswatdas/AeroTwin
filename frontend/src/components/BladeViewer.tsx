@@ -1,24 +1,360 @@
-import { useEffect, useRef, useState } from 'react';
-import * as THREE from 'three';
-import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { Box, Grid2X2, RotateCcw, Thermometer } from 'lucide-react';
-export type ViewMode='solid'|'mesh'|'thermal';
-export default function BladeViewer({initial='thermal',title='Turbine blade'}:{initial?:ViewMode;title?:string}){
-  const host=useRef<HTMLDivElement>(null); const controls=useRef<OrbitControls|null>(null); const [mode,setMode]=useState<ViewMode>(initial); const [error,setError]=useState(false);
-  const materials=useRef<{blade:THREE.MeshStandardMaterial; mesh:THREE.LineSegments; base:THREE.MeshStandardMaterial}|null>(null);
-  useEffect(()=>{const el=host.current;if(!el)return;let renderer:THREE.WebGLRenderer;try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});}catch{setError(true);return;}
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio,2)); renderer.outputColorSpace=THREE.SRGBColorSpace; el.appendChild(renderer.domElement);
-    const scene=new THREE.Scene();const camera=new THREE.PerspectiveCamera(39,1,.1,100);camera.position.set(4.5,3.1,6.3);
-    const orbit=new OrbitControls(camera,renderer.domElement);orbit.target.set(0,1.55,0);orbit.enableDamping=true;orbit.minDistance=3;orbit.maxDistance=15;orbit.update();orbit.saveState();controls.current=orbit;
-    scene.add(new THREE.HemisphereLight(0xd8ecff,0x38485a,2.1));const light=new THREE.DirectionalLight(0xffffff,3);light.position.set(4,6,5);scene.add(light);const rim=new THREE.DirectionalLight(0x49c7ff,2);rim.position.set(-4,2,-3);scene.add(rim);
-    const geometry=new THREE.BufferGeometry();const pos:number[]=[],colors:number[]=[],indices:number[]=[];const n=64,m=48;const stops=[0x253494,0x2c7fb8,0x41b6c4,0xa1dab4,0xffffcc,0xfd8d3c,0xe31a1c].map(x=>new THREE.Color(x));
-    for(let j=0;j<=m;j++){const t=j/m;const angle=-.65+1.1*t;const chord=1.15-.23*t;for(let i=0;i<=n;i++){const a=2*Math.PI*i/n;const u=Math.cos(a),v=Math.sin(a);const x=chord*.52*u;const z=(.19*(1-.28*t))*(.78+.22*u)*v+.12*(1-u*u);pos.push(x*Math.cos(angle)-z*Math.sin(angle)+.28*t*t,.25+2.85*t,x*Math.sin(angle)+z*Math.cos(angle)+.16*t);const f=Math.min(.999,Math.max(0,.05+.88*t+.06*Math.sin(a)))*(stops.length-1);const k=Math.floor(f);const c=stops[k].clone().lerp(stops[Math.min(k+1,stops.length-1)],f-k);colors.push(c.r,c.g,c.b);if(j<m&&i<n){const q=j*(n+1)+i;indices.push(q,q+1,q+n+1,q+1,q+n+2,q+n+1);}}}
-    const bottomCenter=pos.length/3;pos.push(0,.25,0);colors.push(.02,.05,.3);const topCenter=pos.length/3;pos.push(.28,3.1,.16);colors.push(.8,.06,.03);for(let i=0;i<n;i++){indices.push(bottomCenter,i+1,i,topCenter,m*(n+1)+i,m*(n+1)+i+1);}geometry.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geometry.setIndex(indices);geometry.computeVertexNormals();
-    const bladeMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.5,metalness:.16,side:THREE.DoubleSide});scene.add(new THREE.Mesh(geometry,bladeMat));const wire=new THREE.WireframeGeometry(geometry);const wireMat=new THREE.LineBasicMaterial({color:0x83dbea,transparent:true,opacity:.5});const mesh=new THREE.LineSegments(wire,wireMat);mesh.visible=false;scene.add(mesh);
-    const baseMat=new THREE.MeshStandardMaterial({color:0x436a8b,metalness:.6,roughness:.35});const bases=[new THREE.BoxGeometry(1.42,.19,.82),new THREE.BoxGeometry(1.15,.15,.66)];bases.forEach((g,i)=>{const b=new THREE.Mesh(g,baseMat);b.position.y=.12-i*.16;scene.add(b);});const grid=new THREE.GridHelper(8,20,0x32495f,0x24364a);grid.position.y=-.15;scene.add(grid);materials.current={blade:bladeMat,mesh,base:baseMat};
-    const resize=()=>{const w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);};const ro=new ResizeObserver(resize);ro.observe(el);resize();let frame=0;const loop=()=>{frame=requestAnimationFrame(loop);orbit.update();renderer.render(scene,camera);};loop();
-    return()=>{cancelAnimationFrame(frame);ro.disconnect();orbit.dispose();geometry.dispose();wire.dispose();wireMat.dispose();bladeMat.dispose();baseMat.dispose();bases.forEach(g=>g.dispose());grid.geometry.dispose();(grid.material as THREE.Material).dispose();renderer.dispose();renderer.domElement.remove();controls.current=null;materials.current=null;};
-  },[]);
-  useEffect(()=>{const m=materials.current;if(!m)return;m.blade.vertexColors=mode==='thermal';m.blade.color.set(mode==='thermal'?0xffffff:mode==='mesh'?0x193a4f:0xaab9c8);m.blade.needsUpdate=true;m.mesh.visible=mode==='mesh';},[mode]);
-  return <section className="panel viewer"><div className="panel-head"><div><h3>{title}</h3><small>Illustrative procedural geometry</small></div><div className="view-tools"><button title="Solid view" aria-label="Solid view" aria-pressed={mode==='solid'} className={`icon-btn ${mode==='solid'?'selected':''}`} onClick={()=>setMode('solid')}><Box size={16}/></button><button title="Mesh view" aria-label="Mesh view" aria-pressed={mode==='mesh'} className={`icon-btn ${mode==='mesh'?'selected':''}`} onClick={()=>setMode('mesh')}><Grid2X2 size={16}/></button><button title="Illustrative thermal view" aria-label="Thermal view" aria-pressed={mode==='thermal'} className={`icon-btn ${mode==='thermal'?'selected':''}`} onClick={()=>setMode('thermal')}><Thermometer size={16}/></button><button title="Reset view" aria-label="Reset view" className="icon-btn" onClick={()=>controls.current?.reset()}><RotateCcw size={16}/></button></div></div><div className="viewport"><div ref={host} className="canvas-host"/>{error&&<div className="viewer-error">WebGL is unavailable. Enable hardware acceleration or use another browser.</div>}<div className="viewport-tag">DEMO MODEL · NOT CAD</div>{mode==='thermal'&&<div className="legend"><span>Demo scale</span><div className="legend-body"><div className="thermal-bar"/><div><span>1200 K</span><span>900 K</span><span>600 K</span><span>300 K</span></div></div></div>}<span className="axes"><b>X</b><b>Y</b><b>Z</b></span><span className="viewer-hint">Drag to rotate · scroll to zoom · right drag to pan</span></div></section>
+import { useEffect, useRef, useState } from "react";
+import * as THREE from "three";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import {
+  Box,
+  Grid2X2,
+  RotateCcw,
+  Thermometer,
+  Download,
+  Maximize,
+} from "lucide-react";
+import type { Field } from "../api";
+type Mode = "solid" | "mesh" | "thermal";
+const palette = [
+  "#273a8b",
+  "#2277a7",
+  "#3db9bf",
+  "#a4dbb5",
+  "#f9e68d",
+  "#f5a35e",
+  "#c94d48",
+].map((s) => new THREE.Color(s));
+function color(v: number) {
+  const f = Math.max(0, Math.min(0.999999, v)) * (palette.length - 1),
+    k = Math.floor(f);
+  return palette[k].clone().lerp(palette[k + 1], f - k);
+}
+export default function BladeViewer({
+  title = "Turbine blade",
+  field,
+  range,
+}: {
+  title?: string;
+  field?: Field | null;
+  range?: [number, number];
+}) {
+  const host = useRef<HTMLDivElement>(null),
+    orbitRef = useRef<OrbitControls | null>(null),
+    rendererRef = useRef<THREE.WebGLRenderer | null>(null),
+    geometryRef = useRef<THREE.BufferGeometry | null>(null),
+    materialRef = useRef<THREE.MeshBasicMaterial | null>(null),
+    wireRef = useRef<THREE.LineSegments | null>(null),
+    fieldRef = useRef<Field | null>(null);
+  fieldRef.current = field || null;
+  const [mode, setMode] = useState<Mode>("solid"),
+    [fallback, setFallback] = useState(false),
+    [probe, setProbe] = useState("");
+  useEffect(() => {
+    if (field) setMode("thermal");
+  }, [field?.run_id]);
+  useEffect(() => {
+    const el = host.current;
+    if (!el) return;
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: true,
+        preserveDrawingBuffer: true,
+      });
+    } catch {
+      setFallback(true);
+      return;
+    }
+    rendererRef.current = renderer;
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    el.appendChild(renderer.domElement);
+    const scene = new THREE.Scene(),
+      camera = new THREE.PerspectiveCamera(39, 1, 0.1, 100);
+    camera.position.set(4.5, 3.1, 6.3);
+    const orbit = new OrbitControls(camera, renderer.domElement);
+    orbit.target.set(0, 1.55, 0);
+    orbit.enableDamping = true;
+    orbit.minDistance = 3;
+    orbit.maxDistance = 15;
+    orbit.update();
+    orbit.saveState();
+    orbitRef.current = orbit;
+    const geometry = new THREE.BufferGeometry(),
+      position: number[] = [],
+      colors: number[] = [],
+      index: number[] = [],
+      n = 64,
+      m = 48;
+    for (let j = 0; j <= m; j++) {
+      const span = j / m,
+        angle = -0.65 + 1.1 * span,
+        chord = 1.15 - 0.23 * span;
+      for (let i = 0; i <= n; i++) {
+        const a = (2 * Math.PI * i) / n,
+          u = Math.cos(a),
+          v = Math.sin(a),
+          x = chord * 0.52 * u,
+          z =
+            0.19 * (1 - 0.28 * span) * (0.78 + 0.22 * u) * v +
+            0.12 * (1 - u * u);
+        position.push(
+          x * Math.cos(angle) - z * Math.sin(angle) + 0.28 * span * span,
+          0.25 + 2.85 * span,
+          x * Math.sin(angle) + z * Math.cos(angle) + 0.16 * span,
+        );
+        colors.push(0.6, 0.7, 0.8);
+        if (j < m && i < n) {
+          const q = j * (n + 1) + i;
+          index.push(q, q + 1, q + n + 1, q + 1, q + n + 2, q + n + 1);
+        }
+      }
+    }
+    geometry.setAttribute(
+      "position",
+      new THREE.Float32BufferAttribute(position, 3),
+    );
+    geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+    geometry.setIndex(index);
+    geometry.computeVertexNormals();
+    geometryRef.current = geometry;
+    const material = new THREE.MeshBasicMaterial({
+      color: 0xa8b9c9,
+      vertexColors: false,
+      side: THREE.DoubleSide,
+    });
+    materialRef.current = material;
+    const blade = new THREE.Mesh(geometry, material);
+    scene.add(blade);
+    const wireGeo = new THREE.WireframeGeometry(geometry),
+      wireMat = new THREE.LineBasicMaterial({
+        color: 0x69b9d0,
+        transparent: true,
+        opacity: 0.35,
+      }),
+      wire = new THREE.LineSegments(wireGeo, wireMat);
+    wire.visible = false;
+    scene.add(wire);
+    wireRef.current = wire;
+    const baseMat = new THREE.MeshStandardMaterial({
+        color: 0x426078,
+        roughness: 0.7,
+      }),
+      baseGeo = new THREE.BoxGeometry(1.4, 0.22, 0.85),
+      base = new THREE.Mesh(baseGeo, baseMat);
+    base.position.y = 0.1;
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x36495b, 2));
+    scene.add(base);
+    const grid = new THREE.GridHelper(8, 20, 0x32495f, 0x24364a);
+    grid.position.y = -0.15;
+    scene.add(grid);
+    const onClick = (event: MouseEvent) => {
+      const bounds = renderer.domElement.getBoundingClientRect(),
+        mouse = new THREE.Vector2(
+          ((event.clientX - bounds.left) / bounds.width) * 2 - 1,
+          (-(event.clientY - bounds.top) / bounds.height) * 2 + 1,
+        ),
+        ray = new THREE.Raycaster();
+      ray.setFromCamera(mouse, camera);
+      const hit = ray.intersectObject(blade)[0];
+      if (hit) {
+        const span = Math.max(0, Math.min(1, (hit.point.y - 0.25) / 2.85)),
+          current = fieldRef.current;
+        setProbe(
+          `span ${(span * 100).toFixed(1)}%${current ? ` · ${current.values[Math.round(span * (current.values.length - 1))].toFixed(2)} ${current.units}` : ""}`,
+        );
+      }
+    };
+    renderer.domElement.addEventListener("click", onClick);
+    const resize = () => {
+      const w = el.clientWidth,
+        h = el.clientHeight;
+      if (!w || !h) return;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    };
+    const observer = new ResizeObserver(resize);
+    observer.observe(el);
+    resize();
+    let frame = 0;
+    const loop = () => {
+      frame = requestAnimationFrame(loop);
+      orbit.update();
+      renderer.render(scene, camera);
+    };
+    loop();
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      renderer.domElement.removeEventListener("click", onClick);
+      orbit.dispose();
+      geometry.dispose();
+      material.dispose();
+      wireGeo.dispose();
+      wireMat.dispose();
+      baseGeo.dispose();
+      baseMat.dispose();
+      grid.geometry.dispose();
+      (grid.material as THREE.Material).dispose();
+      renderer.dispose();
+      renderer.domElement.remove();
+      rendererRef.current = null;
+      orbitRef.current = null;
+      geometryRef.current = null;
+      materialRef.current = null;
+      wireRef.current = null;
+    };
+  }, []);
+  useEffect(() => {
+    const geometry = geometryRef.current,
+      material = materialRef.current;
+    if (!geometry || !material) return;
+    const thermal = mode === "thermal" && !!field;
+    material.vertexColors = thermal;
+    material.color.set(
+      thermal ? 0xffffff : mode === "mesh" ? 0x193a4f : 0xa8b9c9,
+    );
+    material.needsUpdate = true;
+    if (wireRef.current) wireRef.current.visible = mode === "mesh";
+    if (thermal) {
+      const attr = geometry.getAttribute("color") as THREE.BufferAttribute;
+      const [min, max] = range || field.range;
+      for (let j = 0; j <= 48; j++) {
+        const s = (j / 48) * (field.values.length - 1),
+          a = Math.floor(s),
+          b = Math.min(a + 1, field.values.length - 1),
+          v = field.values[a] * (1 - (s - a)) + field.values[b] * (s - a),
+          c = color((v - min) / (max - min || 1));
+        for (let i = 0; i <= 64; i++) attr.setXYZ(j * 65 + i, c.r, c.g, c.b);
+      }
+      attr.needsUpdate = true;
+    }
+  }, [field, mode, range]);
+  const [min, max] = field ? range || field.range : [0, 1];
+  return (
+    <section className="panel viewer">
+      <div className="panel-head">
+        <div>
+          <h3>{title}</h3>
+          <small>
+            {field
+              ? field.provenance
+              : "Neutral procedural preview · no computed field"}
+          </small>
+        </div>
+        <div className="view-tools">
+          <button
+            className="icon-btn"
+            title="Solid view"
+            aria-label="Solid view"
+            onClick={() => setMode("solid")}
+          >
+            <Box size={16} />
+          </button>
+          <button
+            className="icon-btn"
+            title="Wireframe"
+            aria-label="Wireframe"
+            onClick={() => setMode("mesh")}
+          >
+            <Grid2X2 size={16} />
+          </button>
+          <button
+            className="icon-btn"
+            title="Thermal view"
+            aria-label="Thermal view"
+            disabled={!field}
+            onClick={() => setMode("thermal")}
+          >
+            <Thermometer size={16} />
+          </button>
+          <button
+            className="icon-btn"
+            title="Fit view"
+            aria-label="Fit view"
+            onClick={() => orbitRef.current?.reset()}
+          >
+            <RotateCcw size={16} />
+          </button>
+          <button
+            className="icon-btn"
+            title="Fullscreen"
+            aria-label="Fullscreen"
+            onClick={() => host.current?.parentElement?.requestFullscreen()}
+          >
+            <Maximize size={16} />
+          </button>
+          <button
+            className="icon-btn"
+            title="Export image"
+            aria-label="Export image"
+            disabled={!rendererRef.current}
+            onClick={() => {
+              const a = document.createElement("a");
+              a.download = "aerotwin-blade.png";
+              a.href = rendererRef.current!.domElement.toDataURL("image/png");
+              a.click();
+            }}
+          >
+            <Download size={16} />
+          </button>
+        </div>
+      </div>
+      <div className="viewport">
+        <div ref={host} className="canvas-host" />
+        {fallback && (
+          <div className="viewer-error">
+            3D unavailable. Stored field tables and plots remain accessible when a run is selected.
+          </div>
+        )}
+        <div className="viewport-tag">PROCEDURAL DISPLAY MESH · SPAN ↑</div>
+        {mode === "thermal" && field && (
+          <div className="legend">
+            <span>{field.units}</span>
+            <div className="legend-body">
+              <div className="thermal-bar" />
+              <div>
+                <span>{max.toFixed(1)}</span>
+                <span>{((min + max) / 2).toFixed(1)}</span>
+                <span>{min.toFixed(1)}</span>
+              </div>
+            </div>
+          </div>
+        )}
+        <span className="axes">
+          <b>X</b>
+          <b>Y</b>
+          <b>Z</b>
+        </span>
+        <span className="viewer-hint">
+          {probe ||
+            "Drag: orbit · right drag: pan · wheel: zoom · click: probe"}
+        </span>
+      </div>
+      {field && (
+        <details className="field-fallback">
+          <summary>
+            Accessible field values · {field.time.toFixed(2)}{" "}
+            {field.units === "K" ? "s" : "normalized time"}
+          </summary>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Position</th>
+                  <th>Value ({field.units})</th>
+                </tr>
+              </thead>
+              <tbody>
+                {field.values.map((v, i) => (
+                  <tr key={i}>
+                    <td>{field.coordinates[i].toFixed(4)}</td>
+                    <td>{v.toFixed(4)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      )}
+    </section>
+  );
 }

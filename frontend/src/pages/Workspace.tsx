@@ -1,39 +1,1311 @@
-import { useState, useEffect, useRef, type ReactNode, type ChangeEvent } from 'react';
-import { Activity, ArrowRight, Atom, Box, BrainCircuit, CheckCircle2, Database, Download, FileText, FolderOpen, Info, Play, Plus, RotateCcw, Save, Square, Trash2, Upload } from 'lucide-react';
-import BladeViewer from '../components/BladeViewer';
-import { Heatmap, LossChart } from '../components/Charts';
-import { defaults, download, readLocal, type Config, type Page, type Project, type Run } from '../demo';
-import { pageNames } from '../components/Layout';
-
-type Props={page:Page;go:(p:Page)=>void;config:Config;setConfig:(c:Config)=>void;projects:Project[];setProjects:(p:Project[])=>void;runs:Run[];setRuns:(r:Run[])=>void;theme:string;setTheme:(s:string)=>void};
-function Panel({title,sub,children,action}:{title:string;sub?:string;children:ReactNode;action?:ReactNode}){return <section className="panel"><div className="panel-head"><div><h3>{title}</h3>{sub&&<small>{sub}</small>}</div>{action}</div><div className="panel-body">{children}</div></section>}
-function Notice({children}:{children:ReactNode}){return <div className="notice"><Info size={17}/><span>{children}</span></div>}
-function Metric({label,value,detail}:{label:string;value:string|number;detail:string}){return <div className="panel metric"><small>{label}</small><strong>{value}</strong><span>{detail}</span></div>}
-const descriptions:Record<Page,string>={overview:'Manage your scientific experiments and engineering research.',projects:'Create and organise local research projects.',datasets:'Preview local CSV files before backend integration.',geometry:'Inspect procedural geometry in a 3D viewport.',materials:'Select a material label for the configuration.',physics:'Review the governing equations and modelling assumptions.',setup:'Configure thermal boundary conditions for a future solver.',pinn:'Define neural network architecture and training settings.',training:'Explore the training monitor with an illustrative animation.',history:'Review locally recorded demonstration runs.',simulation:'Configure inputs, explore geometry and preview the simulation workflow.',results:'Inspect illustrative thermal visualisations.',validation:'Compare the layout of prediction and reference fields.',scenarios:'Compare saved configuration values, not computed outcomes.',twin:'Explore the planned monitoring interface.',reports:'Export configuration and demo run history.',docs:'Learn how to use the research workstation.',settings:'Manage local appearance and configuration.'};
-function NumberField({label,value,onChange,min=0,max,step=1}:{label:string;value:number;onChange:(n:number)=>void;min?:number;max?:number;step?:number}){return <label className="field"><span>{label}</span><input type="number" min={min} max={max} step={step} value={value} onChange={e=>{const n=e.target.valueAsNumber;if(Number.isFinite(n))onChange(n)}}/></label>}
-function ConfigForm({config:c,setConfig:set,advanced=false}:{config:Config;setConfig:(c:Config)=>void;advanced?:boolean}){const update=<K extends keyof Config>(key:K,value:Config[K])=>set({...c,[key]:value});return <div className="form-grid">{advanced?<><NumberField label="Training epochs" value={c.epochs} min={1} step={100} onChange={v=>update('epochs',v)}/><NumberField label="Learning rate" value={c.learningRate} min={.000001} step={.0001} onChange={v=>update('learningRate',v)}/><NumberField label="Hidden layers" value={c.layers} min={1} max={30} onChange={v=>update('layers',v)}/><NumberField label="Neurons per layer" value={c.neurons} min={1} onChange={v=>update('neurons',v)}/><NumberField label="Collocation points" value={c.points} min={1} step={100} onChange={v=>update('points',v)}/><label className="field"><span>Activation (planned)</span><input readOnly value="tanh"/></label></>:<><label className="field"><span>Physics model</span><select value={c.mode} onChange={e=>update('mode',e.target.value)}><option>Steady state</option><option>Transient</option></select></label><label className="field"><span>Material label</span><select value={c.material} onChange={e=>update('material',e.target.value)}>{['Example nickel alloy','Example titanium alloy','Example stainless steel','Example aluminium alloy'].map(m=><option key={m}>{m}</option>)}</select></label><NumberField label="Hot boundary (K)" value={c.hot} min={1} onChange={v=>update('hot',v)}/><NumberField label="Ambient temperature (K)" value={c.ambient} min={1} onChange={v=>update('ambient',v)}/><NumberField label="Convection coefficient (W/m²K)" value={c.coefficient} min={0} onChange={v=>update('coefficient',v)}/></>}</div>}
-function valid(c:Config){return c.hot>0&&c.ambient>0&&c.coefficient>=0&&c.epochs>0&&c.learningRate>0&&[c.epochs,c.layers,c.neurons,c.points].every(n=>Number.isInteger(n)&&n>0)&&c.layers<=30;}
-function Projects({projects,setProjects,go}:{projects:Project[];setProjects:(p:Project[])=>void;go:(p:Page)=>void}){const [name,setName]=useState('');return <><Panel title="Create project" sub="Stored locally in this browser"><form className="inline-form" onSubmit={e=>{e.preventDefault();if(name.trim()){setProjects([...projects,{id:crypto.randomUUID(),name:name.trim(),type:'Heat transfer',status:'Draft'}]);setName('')}}}><input aria-label="Project name" placeholder="Project name" value={name} onChange={e=>setName(e.target.value)} required maxLength={90}/><button className="btn primary" type="submit"><Plus size={16}/> Create</button></form></Panel><Panel title="Your projects"><div className="table-wrap"><table><thead><tr><th>Project name</th><th>Physics</th><th>Status</th><th>Actions</th></tr></thead><tbody>{projects.map(p=><tr key={p.id}><td><FolderOpen size={16}/> {p.name}</td><td>{p.type}</td><td><span className="pill">{p.status}</span></td><td><button className="btn ghost compact" onClick={()=>go('simulation')}>Workspace <ArrowRight size={14}/></button> <button className="icon-btn" aria-label={`Delete ${p.name}`} onClick={()=>{if(window.confirm(`Delete ${p.name}?`))setProjects(projects.filter(x=>x.id!==p.id))}}><Trash2 size={15}/></button></td></tr>)}</tbody></table>{!projects.length&&<p className="muted">No projects yet.</p>}</div><small className="muted">Project entries are local labels. This preview uses a shared simulation configuration.</small></Panel></>}
-function Datasets(){const [file,setFile]=useState<{name:string;size:number;text:string}|null>(null);const [error,setError]=useState('');async function load(e:ChangeEvent<HTMLInputElement>){const f=e.target.files?.[0];if(!f)return;setError('');setFile(null);if(!f.name.toLowerCase().endsWith('.csv')||f.size>2*1024*1024){setError('Select a CSV file up to 2 MB.');return;}try{setFile({name:f.name,size:f.size,text:(await f.text()).split(/\r?\n/).slice(0,12).join('\n')});}catch{setError('Unable to read this file.');}}return <><Panel title="Local dataset preview" sub="Files are read in your browser and never uploaded"><label className="upload"><Upload size={28}/><b>Select a CSV dataset</b><small>From your existing datasets directory · up to 2 MB</small><input type="file" accept=".csv,text/csv" onChange={load}/></label>{error&&<Notice>{error}</Notice>}</Panel>{file&&<Panel title={file.name} sub={`${file.size} bytes · first 12 lines`}><pre className="console">{file.text}</pre></Panel>}<Notice>Dataset inspection only. Parsing, preprocessing and EDA will be implemented in the Python backend.</Notice></>}
-function Training({config,runs,setRuns}:{config:Config;runs:Run[];setRuns:(r:Run[])=>void}){const [progress,setProgress]=useState(0);const [running,setRunning]=useState(false);const [snapshot,setSnapshot]=useState(config);const saved=useRef(false);useEffect(()=>{if(!running)return;const timer=window.setInterval(()=>setProgress(p=>Math.min(100,p+5)),240);return()=>window.clearInterval(timer)},[running]);useEffect(()=>{if(progress===100&&running&&!saved.current){saved.current=true;setRunning(false);setRuns([...runs,{id:crypto.randomUUID(),date:new Date().toISOString(),config:snapshot}]);}},[progress,running,runs,setRuns,snapshot]);return <><Notice>Training animation only. No neural network is being trained.</Notice><div className="grid three"><Metric label="Demo epoch" value={`${Math.round(snapshot.epochs*progress/100).toLocaleString()} / ${snapshot.epochs.toLocaleString()}`} detail="Illustrative progress"/><Metric label="Progress" value={`${progress}%`} detail={running?'Animation running':progress===100?'Demo complete':'Idle / paused'}/><Metric label="Real model loss" value="—" detail="Backend not connected"/></div><Panel title="Training monitor" action={<div className="actions"><button className="btn primary" disabled={running||!valid(config)} onClick={()=>{if(progress===0||progress===100){setSnapshot({...config});setProgress(0);saved.current=false;}setRunning(true)}}><Play size={16}/> {progress>0&&progress<100?'Resume demo':'Start demo'}</button><button className="btn ghost" disabled={!running} onClick={()=>setRunning(false)}><Square size={15}/> Pause</button><button className="icon-btn" aria-label="Reset progress" onClick={()=>{setRunning(false);setProgress(0);saved.current=false;}}><RotateCcw size={17}/></button></div>}><div className="progress"><div style={{width:`${progress}%`}}/></div><LossChart progress={progress}/><pre className="console">[UI] Solver disconnected.\n{running?'[DEMO] Animating sample loss curves.':progress===100?'[DEMO] Local demo record saved.':'[UI] Ready.'}</pre></Panel></>}
-export default function Workspace({page,go,config,setConfig,projects,setProjects,runs,setRuns,theme,setTheme}:Props){const [message,setMessage]=useState('');const [scenarios,setScenarios]=useState<Config[]>(()=>readLocal('at-scenarios',[]));useEffect(()=>{localStorage.setItem('at-scenarios',JSON.stringify(scenarios))},[scenarios]);useEffect(()=>setMessage(''),[page]);const save=()=>setMessage(valid(config)?'Configuration saved in this browser.':'Check positive values and integer training settings.');const exportConfig=()=>download('aerotwin-configuration.json',JSON.stringify({kind:'UI_CONFIGURATION_NOT_SOLVER_RESULT',...config},null,2));let body:ReactNode;
-switch(page){
-case 'overview':body=<><div className="welcome panel"><div><div className="eyebrow">RESEARCH WORKSPACE / 01</div><h2>Engineering meets intelligence.</h2><p>Configure thermal studies, explore geometry and prepare your Physics AI experiments.</p><button className="btn primary" onClick={()=>go('simulation')}>Open simulation workspace <ArrowRight size={16}/></button></div><Atom className="welcome-art" size={126}/></div><div className="grid four"><Metric label="Local projects" value={projects.length} detail="Research entries"/><Metric label="Demo runs" value={runs.length} detail="Recorded UI animations"/><Metric label="Trained models" value="0" detail="Solver not connected"/><Metric label="Validated studies" value="0" detail="No numerical results"/></div><div className="grid two split"><BladeViewer/><Panel title="Recent projects" action={<button className="btn ghost compact" onClick={()=>go('projects')}>View all <ArrowRight size={14}/></button>}>{projects.map(p=><div className="project-row" key={p.id}><FolderOpen size={19}/><div><b>{p.name}</b><small>{p.type} · {p.status}</small></div></div>)}<div className="separator"/><h3>Research workflow</h3>{([['geometry','Inspect geometry'],['setup','Configure boundary conditions'],['pinn','Configure PINN'],['training','Preview training'],['validation','Review validation']] as [Page,string][]).map(([p,t],i)=><button className="step-row" key={p} onClick={()=>go(p)}><span>{i+1}</span>{t}<ArrowRight size={15}/></button>)}</Panel></div></>;break;
-case 'projects':body=<Projects {...{projects,setProjects,go}}/>;break;
-case 'datasets':body=<Datasets/>;break;
-case 'geometry':body=<div className="grid two split"><BladeViewer initial="solid" title="Procedural blade geometry"/><Panel title="Geometry information"><dl><dt>Geometry source</dt><dd>Procedurally generated visual mesh</dd><dt>Coordinate system</dt><dd>Illustrative scene units</dd><dt>CAD dimensions</dt><dd>Not available</dd><dt>FEM mesh</dt><dd>Not generated</dd></dl><Notice>Wireframe mode displays rendering triangles, not a validated numerical mesh.</Notice></Panel></div>;break;
-case 'materials':body=<><Notice>Example material labels only. No engineering material properties are supplied.</Notice><div className="grid two">{['Example nickel alloy','Example titanium alloy','Example stainless steel','Example aluminium alloy'].map(m=><Panel key={m} title={m} sub="Properties require validated data"><dl><dt>Thermal conductivity</dt><dd>Not assigned</dd><dt>Density</dt><dd>Not assigned</dd><dt>Specific heat</dt><dd>Not assigned</dd></dl><button className="btn ghost" disabled={config.material===m} onClick={()=>setConfig({...config,material:m})}>{config.material===m?<><CheckCircle2 size={16}/> Selected</>:'Select material'}</button></Panel>)}</div></>;break;
-case 'physics':body=<><Panel title="Heat conduction" sub="Constant properties, isotropic medium, no internal heat generation"><div className="equation">∂T/∂t = α ∇²T</div><p>For steady-state conditions, ∇²T = 0. Thermal diffusivity α = k/(ρcₚ).</p><dl><dt>Dirichlet</dt><dd>Specified temperature T = T₀</dd><dt>Neumann</dt><dd>Specified outward heat flux −k∂T/∂n = q</dd><dt>Robin</dt><dd>Convection −k∂T/∂n = h(T − T∞)</dd></dl></Panel><Panel title="PINN training objective"><div className="equation">L = λₚ Lₚ + λᵦ Lᵦ + λᵢ Lᵢ + λ𝒹 L𝒹</div><p>Physics residual, boundary, initial and data losses, as applicable to the chosen problem.</p><Notice>Equations are explanatory. Boundary surface assignments and residual implementation are future backend tasks.</Notice></Panel></>;break;
-case 'setup':case 'pinn':body=<><Panel title={page==='setup'?'Thermal configuration':'Network architecture'} sub="Local form · no solver connected"><ConfigForm config={config} setConfig={setConfig} advanced={page==='pinn'}/><div className="actions space-top"><button className="btn primary" onClick={save}><Save size={16}/> Save configuration</button><button className="btn ghost" onClick={exportConfig}><Download size={16}/> Export JSON</button><button className="btn ghost" onClick={()=>go(page==='setup'?'pinn':'training')}>Next <ArrowRight size={16}/></button></div></Panel><Notice>Values are saved locally as editable inputs. They do not generate a physical solution.</Notice></>;break;
-case 'training':body=<Training {...{config,runs,setRuns}}/>;break;
-case 'simulation':body=<><Notice>UI preview: the thermal colours are illustrative and do not respond to input changes as a real solver would.</Notice><div className="grid workspace-grid"><BladeViewer title="Thermal simulation viewport"/><Panel title="Simulation parameters" sub="Boundary and material configuration"><ConfigForm config={config} setConfig={setConfig}/><div className="actions space-top"><button className="btn primary" disabled={!valid(config)} onClick={()=>go('training')}><Play size={16}/> Preview training</button><button className="btn ghost" onClick={save}><Save size={16}/> Save</button></div></Panel></div><div className="grid two"><Panel title="Example convergence"><LossChart/></Panel><Panel title="Engineering results"><dl><dt>Maximum temperature</dt><dd>Not computed</dd><dt>Relative L2 error</dt><dd>Not computed</dd><dt>Inference time</dt><dd>Not measured</dd><dt>Physics residual</dt><dd>Not computed</dd></dl><button className="btn ghost" onClick={()=>go('validation')}>Open validation <ArrowRight size={15}/></button></Panel></div></>;break;
-case 'results':body=<><Notice>Synthetic illustration only. Stress and deformation require a separate mechanical solver and are not included.</Notice><div className="grid two split"><BladeViewer title="Illustrative surface field"/><Panel title="Example 2D field"><Heatmap/><p className="muted">Synthetic heatmap · no numerical units assigned</p></Panel></div><div className="grid three"><Metric label="Peak temperature" value="—" detail="Not computed"/><Metric label="Minimum temperature" value="—" detail="Not computed"/><Metric label="Hotspot location" value="—" detail="Not computed"/></div></>;break;
-case 'validation':body=<><Notice>These synthetic fields demonstrate a comparison layout. They are not a PINN solution, FEM solution or calculated error.</Notice><div className="grid three">{['Prediction layout','Reference layout','Error layout'].map((s,i)=><Panel title={s} key={s}><Heatmap reference={i===1} error={i===2}/><small className="muted">Synthetic example</small></Panel>)}</div><Panel title="Validation metrics"><table><thead><tr><th>Metric</th><th>Status</th></tr></thead><tbody>{['RMSE','Maximum absolute error','Relative L2 error','Boundary residual','PDE residual','Training time','Inference time','Reference solver time'].map(s=><tr key={s}><td>{s}</td><td>Not measured</td></tr>)}</tbody></table></Panel></>;break;
-case 'history':body=<Panel title="Local demonstration history" sub="Completed UI animations only" action={<button className="btn ghost compact" onClick={()=>download('aerotwin-demo-runs.json',JSON.stringify(runs,null,2))}><Download size={15}/> Export</button>}><div className="table-wrap"><table><thead><tr><th>Time</th><th>Epoch setting</th><th>Material</th><th>Type</th></tr></thead><tbody>{runs.map(r=><tr key={r.id}><td>{new Date(r.date).toLocaleString()}</td><td>{r.config.epochs}</td><td>{r.config.material}</td><td>UI demo</td></tr>)}</tbody></table></div>{!runs.length&&<p className="muted">No completed demo runs yet. Start a training preview.</p>}</Panel>;break;
-case 'scenarios':body=<><Panel title="Saved scenarios" action={<button className="btn primary compact" disabled={!valid(config)} onClick={()=>setScenarios([...scenarios,{...config}])}><Plus size={15}/> Save current scenario</button>}><div className="table-wrap"><table><thead><tr><th>Scenario</th><th>Hot (K)</th><th>Ambient (K)</th><th>h (W/m²K)</th><th>Actions</th></tr></thead><tbody>{scenarios.map((s,i)=><tr key={i}><td>Scenario {i+1}</td><td>{s.hot}</td><td>{s.ambient}</td><td>{s.coefficient}</td><td><button className="btn ghost compact" onClick={()=>{setConfig({...s});go('setup')}}>Load</button> <button className="icon-btn" aria-label={`Delete scenario ${i+1}`} onClick={()=>setScenarios(scenarios.filter((_,j)=>i!==j))}><Trash2 size={15}/></button></td></tr>)}</tbody></table></div>{!scenarios.length&&<p className="muted">Save your first scenario to compare input settings.</p>}</Panel><Notice>No performance comparison is possible until the solver is integrated.</Notice></>;break;
-case 'twin':body=<><Notice>Offline concept. No real or simulated live sensor connection is active.</Notice><div className="grid three"><Metric label="Sensor connection" value="Offline" detail="No source connected"/><Metric label="Temperature" value="—" detail="No telemetry"/><Metric label="Asset health" value="Unknown" detail="Not assessed"/></div><div className="grid two split"><BladeViewer/><Panel title="Sensor channels"><dl><dt>Temperature</dt><dd>Disconnected</dd><dt>Pressure</dt><dd>Disconnected</dd><dt>Vibration</dt><dd>Disconnected</dd></dl><p className="muted">Future integration: time-series data, sensor calibration and model updates.</p></Panel></div></>;break;
-case 'reports':body=<><Panel title="Configuration report" sub="Exports contain UI input values, not simulation results"><p>Save your current settings for future backend integration.</p><div className="actions"><button className="btn primary" onClick={exportConfig}><Download size={16}/> Download JSON</button><button className="btn ghost" onClick={()=>window.print()}><FileText size={16}/> Print / save PDF</button></div><dl><dt>Material</dt><dd>{config.material}</dd><dt>Hot boundary</dt><dd>{config.hot} K</dd><dt>Ambient</dt><dd>{config.ambient} K</dd><dt>Epochs</dt><dd>{config.epochs}</dd><dt>Solver status</dt><dd>Not connected</dd></dl></Panel><Panel title="Demo experiment history"><button className="btn ghost" onClick={()=>download('aerotwin-demo-runs.json',JSON.stringify(runs,null,2))}><Download size={16}/> Export history</button></Panel></>;break;
-case 'docs':body=<><Panel title="Getting started"><ol className="docs-list"><li>Create a project label.</li><li>Inspect the procedural geometry.</li><li>Preview a local CSV dataset if available.</li><li>Configure physical inputs and PINN settings.</li><li>Start the training demo to test progress and charts.</li><li>Review the synthetic visualisations and export settings.</li></ol></Panel><Panel title="Limitations"><p>There is no backend, authentication, PDE solver, actual model training, real CAD import or sensor connection. Project labels share a single configuration. Data persists only in local browser storage. This prototype is not suitable for engineering decisions.</p></Panel></>;break;
-case 'settings':body=<Panel title="Workspace preferences"><label className="field"><span>Appearance</span><select value={theme} onChange={e=>setTheme(e.target.value)}><option value="dark">Dark engineering theme</option><option value="light">Light theme</option></select></label><div className="actions space-top"><button className="btn ghost" onClick={()=>{setConfig({...defaults});setMessage('Default configuration restored.')}}><RotateCcw size={16}/> Reset configuration</button></div></Panel>;break;
+import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { ArrowRight, Download, Play, Plus, Save, Trash2 } from "lucide-react";
+import BladeViewer from "../components/BladeViewer";
+import {
+  api,
+  defaults,
+  downloadUrl,
+  json,
+  type Config,
+  type Field,
+  type Page,
+  type Project,
+  type Run,
+} from "../api";
+import { pageNames } from "../components/Layout";
+import {
+  Panel,
+  Notice,
+  Metric,
+  Inputs,
+  Plot,
+  Heatmap,
+  LossChart,
+  TimeSlice,
+  type LossEvent,
+  type Matrix,
+  type Material,
+} from "../components/ResearchUI";
+type Props = {
+  page: Page;
+  go: (p: Page) => void;
+  projects: Project[];
+  projectId: string;
+  setProjectId: (s: string) => void;
+  runs: Run[];
+  config: Config;
+  setConfig: (c: Config) => void;
+  theme: string;
+  setTheme: (s: string) => void;
+  online: boolean;
+  error: string;
+  refresh: () => Promise<void>;
+};
+export default function Workspace(props: Props) {
+  const {
+    page,
+    go,
+    projects,
+    projectId,
+    setProjectId,
+    runs,
+    config,
+    setConfig,
+    theme,
+    setTheme,
+    online,
+    error,
+    refresh,
+  } = props;
+  const [name, setName] = useState(""),
+    [materialName, setMaterialName] = useState(""),
+    [materials, setMaterials] = useState<Material[]>([]),
+    [message, setMessage] = useState(""),
+    [selectedId, setSelectedId] = useState(""),
+    [compareId, setCompareId] = useState(""),
+    [comparison, setComparison] = useState<{ left: Run; right: Run } | null>(
+      null,
+    ),
+    [component, setComponent] = useState("prediction"),
+    [frame, setFrame] = useState(0),
+    [field, setField] = useState<Field | null>(null),
+    [matrices, setMatrices] = useState<Matrix[]>([]),
+    [lossEvents,setLossEvents] = useState<LossEvent[]>([]),
+    [playing, setPlaying] = useState(false),
+    [speed, setSpeed] = useState(1),
+    [datasets, setDatasets] = useState<
+      {
+        id: string;
+        name: string;
+        kind: string;
+        summary: Record<string, unknown>;
+      }[]
+    >([]),
+    [datasetPreview,setDatasetPreview]=useState(''),
+    [datasetId, setDatasetId] = useState(""),
+    [checkpoint, setCheckpoint] = useState("");
+  const currentRuns = runs.filter((r) => r.project_id === projectId);
+  const availableRuns =
+    page === "simulation" || page === "twin"
+      ? currentRuns.filter((r) => r.kind.startsWith("blade"))
+      : currentRuns;
+  const selected =
+    availableRuns.find((r) => r.id === selectedId) || availableRuns[0];
+  useEffect(() => {
+    if (selected?.status === "completed" && message.startsWith("Run "))
+      setMessage("Run completed. Stored fields and exports are ready.");
+  }, [selected?.status, message]);
+  useEffect(() => {
+    let active=true;
+    setLossEvents([]);
+    if (!selected || !selected.kind.endsWith('train')) return;
+    api<Array<LossEvent & {id:number}>>(`/runs/${selected.id}/events`).then(items=>{
+      if(active)setLossEvents(items.filter(item=>typeof item.epoch==='number'));
+    }).catch(()=>{});
+    return ()=>{active=false};
+  },[selected?.id,selected?.status,selected?.progress.epoch]);
+  useEffect(() => {
+    if (!selectedId && runs[0]) setSelectedId(runs[0].id);
+  }, [runs, selectedId]);
+  useEffect(() => {
+    let active = true;
+    setField(null);
+    if (!selected || selected.status !== "completed") return;
+    api<Field>(
+      `/runs/${selected.id}/fields?component=${component}&frame=${frame}`,
+    )
+      .then((value) => {
+        if (active) setField(value);
+      })
+      .catch((e) => {
+        if (!active) return;
+        if (component !== "prediction") setComponent("prediction");
+        else setMessage((e as Error).message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [selected?.id, selected?.status, component, frame]);
+  useEffect(() => {
+    let active = true;
+    setMatrices([]);
+    if (
+      !selected ||
+      selected.status !== "completed" ||
+      !(selected.kind.endsWith("train") || selected.kind.endsWith("inference"))
+    )
+      return;
+    Promise.all(
+      ["prediction", "reference", "error"].map((c) =>
+        api<Matrix>(`/runs/${selected.id}/matrix?component=${c}`),
+      ),
+    )
+      .then((data) => {
+        if (active) setMatrices(data);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [selected?.id, selected?.status]);
+  useEffect(() => {
+    if (!playing || !field) return;
+    const timer = setInterval(
+      () => setFrame((n) => (n + 1 >= field.frames ? 0 : n + 1)),
+      700 / speed,
+    );
+    return () => clearInterval(timer);
+  }, [playing, field?.frames, speed]);
+  useEffect(() => {
+    if (!projectId) return;
+    api<
+      {
+        id: string;
+        name: string;
+        kind: string;
+        summary: Record<string, unknown>;
+      }[]
+    >(`/projects/${projectId}/datasets`)
+      .then(setDatasets)
+      .catch(() => setDatasets([]));
+    api<Material[]>(`/projects/${projectId}/materials`)
+      .then(setMaterials)
+      .catch(() => setMaterials([]));
+    api<{ config: Config }[]>(`/projects/${projectId}/configurations`)
+      .then((items) => {
+        if (items[0])
+          setConfig({
+            blade: { ...defaults.blade, ...items[0].config.blade },
+            pinn: { ...defaults.pinn, ...items[0].config.pinn },
+          });
+      })
+      .catch(() => {});
+  }, [projectId]);
+  async function action(fn: () => Promise<unknown>) {
+    try {
+      await fn();
+      setMessage("Saved.");
+      await refresh();
+    } catch (e) {
+      setMessage((e as Error).message);
+    }
+  }
+  async function submit(kind: string) {
+    if (!projectId) {
+      setMessage("Create a project first.");
+      return;
+    }
+    try {
+      const r = await api<Run>(
+        `/projects/${projectId}/runs`,
+        json({
+          kind,
+          config,
+          checkpoint_run_id: checkpoint || undefined,
+          dataset_id: datasetId || undefined,
+        }),
+      );
+      setSelectedId(r.id);
+      setFrame(0);
+      setMessage(`Run ${r.id} queued. Start the worker if it remains queued.`);
+      await refresh();
+    } catch (e) {
+      setMessage((e as Error).message);
+    }
+  }
+  function importLegacyDraft() {
+    try {
+      const raw = localStorage.getItem("at-config");
+      if (!raw)
+        throw new Error("No legacy configuration found in this browser.");
+      const legacy = JSON.parse(raw) as Record<string, unknown>;
+      const value = (key: string, fallback: number) =>
+        typeof legacy[key] === "number" && Number.isFinite(legacy[key])
+          ? (legacy[key] as number)
+          : fallback;
+      setConfig({
+        blade: {
+          ...defaults.blade,
+          hot_tip: value("hot", defaults.blade.hot_tip),
+          ambient: value("ambient", defaults.blade.ambient),
+          h: value("coefficient", defaults.blade.h),
+        },
+        pinn: {
+          ...defaults.pinn,
+          epochs: value("epochs", defaults.pinn.epochs),
+          learning_rate: value("learningRate", defaults.pinn.learning_rate),
+          layers: value("layers", defaults.pinn.layers),
+          width: value("neurons", defaults.pinn.width),
+          collocation: value("points", defaults.pinn.collocation),
+        },
+      });
+      setMessage(
+        "Legacy configuration imported as an unsaved draft. No measured run was created. Review values and save a version.",
+      );
+    } catch (e) {
+      setMessage((e as Error).message);
+    }
+  }
+  const runPicker = (
+    <label className="field">
+      <span>Selected run</span>
+      <select
+        value={selected?.id || ""}
+        onChange={(e) => {
+          setSelectedId(e.target.value);
+          setFrame(0);
+        }}
+      >
+        {availableRuns.map((r) => (
+          <option key={r.id} value={r.id}>
+            {r.kind} · {r.status} · {r.id.slice(0, 8)}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  const runDetails = selected ? (
+    <>
+      <dl>
+        <dt>Run ID</dt>
+        <dd className="mono">{selected.id}</dd>
+        <dt>Method</dt>
+        <dd>{selected.kind}</dd>
+        <dt>Status</dt>
+        <dd>{selected.status}</dd>
+        <dt>Created</dt>
+        <dd>{new Date(selected.created_at).toLocaleString()}</dd>
+        {Object.entries(selected.metrics).map(([k, v]) => (
+          <Fragment key={k}>
+            <dt>{k}</dt>
+            <dd>
+              {v === null
+                ? "undefined"
+                : typeof v === "number"
+                  ? v.toPrecision(5)
+                  : v}
+            </dd>
+          </Fragment>
+        ))}
+      </dl>
+      {selected.error && <Notice>{selected.error}</Notice>}
+      {selected.status === "running" && (
+        <p>
+          Epoch {selected.progress.epoch || "starting"} · total loss{" "}
+          {selected.progress.total || "—"}
+        </p>
+      )}
+      {["queued", "running"].includes(selected.status) && (
+        <button
+          className="btn ghost"
+          onClick={() =>
+            action(() => api(`/runs/${selected.id}/cancel`, json({})))
+          }
+        >
+          Cancel run
+        </button>
+      )}
+      {["failed", "canceled"].includes(selected.status) && (
+        <button
+          className="btn ghost"
+          onClick={() =>
+            action(() => api(`/runs/${selected.id}/retry`, json({})))
+          }
+        >
+          Retry
+        </button>
+      )}
+    </>
+  ) : (
+    <Notice>No runs yet. Start a simulation or train the benchmark.</Notice>
+  );
+  const exports =
+    selected?.status === "completed" ? (
+      <div className="actions">
+        {["csv", "json", "pdf"].map((format) => (
+          <a
+            className="btn ghost"
+            key={format}
+            href={downloadUrl(selected.id, format)}
+            download
+          >
+            <Download size={15} /> {format.toUpperCase()}
+          </a>
+        ))}
+      </div>
+    ) : null;
+  let body: ReactNode;
+  switch (page) {
+    case "overview":
+      body = (
+        <>
+          <div className="welcome panel">
+            <div>
+              <div className="eyebrow">RESEARCH WORKSPACE</div>
+              <h2>From assumptions to reproducible evidence.</h2>
+              <p>
+                Configure a blade study or train an analytic heat-equation
+                benchmark.
+              </p>
+              <button className="btn primary" onClick={() => go("simulation")}>
+                Open simulation <ArrowRight size={16} />
+              </button>
+            </div>
+          </div>
+          <div className="grid four">
+            <Metric label="Projects" value={projects.length} />
+            <Metric label="Runs in project" value={runs.length} />
+            <Metric
+              label="Completed"
+              value={runs.filter((r) => r.status === "completed").length}
+            />
+            <Metric
+              label="Active"
+              value={
+                runs.filter((r) => ["running", "queued"].includes(r.status))
+                  .length
+              }
+            />
+          </div>
+          <div className="grid two split">
+            <BladeViewer />
+            <Panel
+              title="Recent runs"
+              action={
+                <button
+                  className="btn ghost compact"
+                  onClick={() => go("history")}
+                >
+                  All runs
+                </button>
+              }
+            >
+              {runs.slice(0, 5).map((r) => (
+                <div className="project-row" key={r.id}>
+                  <b>{r.kind}</b>
+                  <small>
+                    {r.status} · {r.id.slice(0, 8)}
+                  </small>
+                </div>
+              ))}
+              {!runs.length && (
+                <Notice>
+                  Start with the simulation preset or guided benchmark.
+                </Notice>
+              )}
+            </Panel>
+          </div>
+        </>
+      );
+      break;
+    case "projects":
+      body = (
+        <>
+          <Panel title="Create project">
+            <form
+              className="inline-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                action(async () => {
+                  const p = await api<Project>("/projects", json({ name }));
+                  setProjectId(p.id);
+                  setName("");
+                });
+              }}
+            >
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                aria-label="Project name"
+                placeholder="Project name"
+                maxLength={90}
+                required
+              />
+              <button className="btn primary">
+                <Plus size={16} /> Create
+              </button>
+            </form>
+          </Panel>
+          <Panel title="Projects">
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {projects.map((p) => (
+                    <tr key={p.id}>
+                      <td>{p.name}</td>
+                      <td>{p.archived ? "Archived" : "Active"}</td>
+                      <td>
+                        <button
+                          className="btn ghost compact"
+                          onClick={() => {
+                            setProjectId(p.id);
+                            go("simulation");
+                          }}
+                        >
+                          Open
+                        </button>{" "}
+                        <button
+                          className="btn ghost compact"
+                          onClick={() =>
+                            action(() =>
+                              api(`/projects/${p.id}/duplicate`, json({})),
+                            )
+                          }
+                        >
+                          Duplicate
+                        </button>{" "}
+                        <button
+                          className="btn ghost compact"
+                          onClick={() =>
+                            action(() =>
+                              api(`/projects/${p.id}`, {
+                                method: "PATCH",
+                                body: JSON.stringify({ archived: !p.archived }),
+                              }),
+                            )
+                          }
+                        >
+                          {p.archived ? "Unarchive" : "Archive"}
+                        </button>{" "}
+                        <button
+                          className="icon-btn"
+                          aria-label={`Delete ${p.name}`}
+                          onClick={() => {
+                            if (
+                              confirm(
+                                `Permanently delete ${p.name}? Projects with runs or datasets must be archived.`,
+                              )
+                            )
+                              action(() =>
+                                api(`/projects/${p.id}?confirm=true`, {
+                                  method: "DELETE",
+                                }),
+                              );
+                          }}
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Panel>
+        </>
+      );
+      break;
+    case "datasets":
+      body = (
+        <>
+          <Panel
+            title="Project datasets"
+            action={
+              <button
+                className="btn primary compact"
+                disabled={!projectId}
+                onClick={() =>
+                  action(async () => {
+                    await api(
+                      `/projects/${projectId}/datasets/benchmark`,
+                      json({}),
+                    );
+                    setDatasets(await api(`/projects/${projectId}/datasets`));
+                  })
+                }
+              >
+                Prepare analytic benchmark
+              </button>
+            }
+          >
+            <p>
+              Benchmark CSV and NPZ represent one analytic experiment: 256
+              spatial × 201 temporal samples, normalized and dimensionless.
+            </p>
+            {datasets.map((d) => (
+              <div className="project-row" key={d.id}>
+                <b>{d.name}</b>
+                <small>
+                  {d.kind} · {JSON.stringify(d.summary)}
+                </small>
+                <button
+                  className="btn ghost compact"
+                  onClick={async()=>{try{setDatasetPreview(JSON.stringify(await api(`/datasets/${d.id}/preview`),null,2))}catch(e){setMessage((e as Error).message)}}}
+                >
+                  Preview
+                </button>
+                <button className="icon-btn" aria-label={`Delete dataset ${d.name}`} onClick={()=>{if(confirm(`Delete dataset ${d.name}? Referenced datasets cannot be deleted.`))action(async()=>{await api(`/datasets/${d.id}`,{method:'DELETE'});setDatasets(await api(`/projects/${projectId}/datasets`))})}}><Trash2 size={15}/></button>
+              </div>
+            ))}
+            {datasetPreview&&<pre className="console">{datasetPreview}</pre>}
+          </Panel>
+          <Panel
+            title="Import CSV or numeric NPZ"
+            sub="Maximum 5 MB; no code or pickled arrays"
+          >
+            <input
+              type="file"
+              accept=".csv,.npz"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (!file || !projectId) return;
+                const form = new FormData();
+                form.append("file", file);
+                action(async () => {
+                  await api(`/projects/${projectId}/datasets`, {
+                    method: "POST",
+                    body: form,
+                  });
+                  setDatasets(await api(`/projects/${projectId}/datasets`));
+                });
+              }}
+            />
+          </Panel>
+          <Notice>
+            AgentFEM, Unsteady Heat and LS89 are optional external sources.
+            Their mappings and validation status are not assumed.
+          </Notice>
+        </>
+      );
+      break;
+    case "geometry":
+      body = (
+        <div className="grid two split">
+          <BladeViewer field={field} />
+          <Panel title="Display geometry">
+            <p>
+              Twisted procedural airfoil with a neutral platform. Rendering
+              triangles are not a finite-element mesh.
+            </p>
+            <dl>
+              <dt>Mapping</dt>
+              <dd>Normalized span = (display Y − 0.25) / 2.85</dd>
+              <dt>Computational model</dt>
+              <dd>1D spanwise coordinate</dd>
+            </dl>
+          </Panel>
+        </div>
+      );
+      break;
+    case "materials":
+      body = (
+        <>
+          <Panel
+            title="Project material library"
+            sub="User-defined assumed properties, not certified alloy data"
+          >
+            <div className="inline-form">
+              <input
+                aria-label="Material name"
+                placeholder="Material name"
+                value={materialName}
+                onChange={(e) => setMaterialName(e.target.value)}
+              />
+              <button
+                className="btn primary"
+                disabled={!projectId || !materialName.trim()}
+                onClick={() =>
+                  action(async () => {
+                    await api(
+                      `/projects/${projectId}/materials`,
+                      json({
+                        name: materialName,
+                        ...(({ density, conductivity, specific_heat }) => ({
+                          density,
+                          conductivity,
+                          specific_heat,
+                        }))(config.blade),
+                      }),
+                    );
+                    setMaterials(await api(`/projects/${projectId}/materials`));
+                    setMaterialName("");
+                  })
+                }
+              >
+                Save current properties
+              </button>
+            </div>
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>ρ kg/m³</th>
+                    <th>k W/(m·K)</th>
+                    <th>cₚ J/(kg·K)</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {materials.map((m) => (
+                    <tr key={m.id}>
+                      <td>{m.name}</td>
+                      <td>{m.density}</td>
+                      <td>{m.conductivity}</td>
+                      <td>{m.specific_heat}</td>
+                      <td>
+                        <button
+                          className="btn ghost compact"
+                          onClick={() =>
+                            setConfig({
+                              ...config,
+                              blade: {
+                                ...config.blade,
+                                density: m.density,
+                                conductivity: m.conductivity,
+                                specific_heat: m.specific_heat,
+                              },
+                            })
+                          }
+                        >
+                          Apply
+                        </button>{" "}
+                        <button
+                          className="btn ghost compact"
+                          onClick={() =>
+                            action(async () => {
+                              await api(`/materials/${m.id}`, {
+                                method: "PATCH",
+                                body: JSON.stringify({
+                                  name: m.name,
+                                  density: config.blade.density,
+                                  conductivity: config.blade.conductivity,
+                                  specific_heat: config.blade.specific_heat,
+                                }),
+                              });
+                              setMaterials(
+                                await api(`/projects/${projectId}/materials`),
+                              );
+                            })
+                          }
+                        >
+                          Update
+                        </button>{" "}
+                        <button
+                          className="icon-btn"
+                          aria-label={`Delete ${m.name}`}
+                          onClick={() =>
+                            action(async () => {
+                              await api(`/materials/${m.id}`, {
+                                method: "DELETE",
+                              });
+                              setMaterials(
+                                await api(`/projects/${projectId}/materials`),
+                              );
+                            })
+                          }
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Panel>
+          <Panel title="Current material properties">
+            <Inputs section="blade" {...{ config, setConfig }} />
+          </Panel>
+        </>
+      );
+      break;
+    case "setup":
+      body = (
+        <div className="grid workspace-grid">
+          <Panel
+            title="Blade material and boundary inputs"
+            sub="Illustrative assumed values · all SI units"
+          >
+            <Inputs section="blade" {...{ config, setConfig }} />
+            <div className="actions space-top">
+              <button
+                className="btn primary"
+                disabled={!projectId}
+                onClick={() =>
+                  action(() =>
+                    api(`/projects/${projectId}/configurations`, json(config)),
+                  )
+                }
+              >
+                <Save size={16} /> Save version
+              </button>
+            </div>
+          </Panel>
+          <Panel title="Assumptions">
+            <p>
+              Constant section and properties. Prescribed root and hot tip;
+              distributed convection to ambient. The initial interior is
+              uniform.
+            </p>
+            <p>
+              These are illustrative properties, not a certified alloy
+              specification.
+            </p>
+          </Panel>
+        </div>
+      );
+      break;
+    case "physics":
+      body = (
+        <>
+          <Panel title="Blade transient model">
+            <div className="equation">
+              ρ cₚ A ∂T/∂t = k A ∂²T/∂s² − h P (T − T∞)
+            </div>
+            <p>
+              Backward Euler finite differences solve a constant-section 1D
+              spanwise model with prescribed root and tip. The 3D blade is only
+              a display projection.
+            </p>
+          </Panel>
+          <Panel title="Benchmark">
+            <div className="equation">uₜ = 0.4 uₓₓ</div>
+            <p>
+              x,t ∈ [0,1], u(x,0)=sin(πx), u(0,t)=u(1,t)=0. Analytic reference:
+              exp(−0.4π²t)sin(πx). All quantities dimensionless.
+            </p>
+          </Panel>
+        </>
+      );
+      break;
+    case "pinn":
+      body = (
+        <>
+          <Panel
+            title="PINN architecture and losses"
+            sub="Small CPU preset: 50 epochs · 2×24 tanh · 64 collocation points"
+          >
+            <Inputs section="pinn" {...{ config, setConfig }} />
+            <label className="field space-top">
+              <span>Optional supervised benchmark dataset</span>
+              <select
+                value={datasetId}
+                onChange={(e) => setDatasetId(e.target.value)}
+              >
+                <option value="">None · physics-only</option>
+                {datasets
+                  .filter((d) => d.kind === "benchmark")
+                  .map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <div className="actions space-top">
+              <button className="btn primary" onClick={() => go("training")}>
+                Open training <ArrowRight size={16} />
+              </button>
+              <button
+                className="btn ghost"
+                onClick={() =>
+                  setConfig({
+                    ...config,
+                    pinn: {
+                      ...defaults.pinn,
+                      epochs: 1000,
+                      width: 64,
+                      collocation: 512,
+                    },
+                  })
+                }
+              >
+                Research preset
+              </button>
+            </div>
+          </Panel>
+          <Notice>
+            Automatic differentiation computes the PDE residual. Initial and
+            boundary losses use independently sampled points. Evaluation uses a
+            separate held-out grid. Set a positive data loss weight and select a
+            benchmark dataset for supervised training.
+          </Notice>
+        </>
+      );
+      break;
+    case "training":
+      body = (
+        <>
+          <div className="grid two">
+            <Panel
+              title="Benchmark PINN"
+              sub="Real PyTorch training against analytic heat equation"
+            >
+              <button
+                className="btn primary"
+                disabled={!projectId}
+                onClick={() => submit("benchmark_train")}
+              >
+                <Play size={16} /> Train benchmark
+              </button>
+            </Panel>
+            <Panel
+              title="Blade PINN"
+              sub="Scaled dimensional PDE; compare against 1D numerical solver"
+            >
+              <button
+                className="btn primary"
+                disabled={!projectId}
+                onClick={() => submit("blade_train")}
+              >
+                <Play size={16} /> Train blade PINN
+              </button>
+            </Panel>
+          </div>
+          <Panel
+            title="Saved checkpoint inference"
+            sub="Weights loaded from a completed run; blade inputs must match"
+          >
+            <label className="field">
+              <span>Checkpoint</span>
+              <select
+                value={checkpoint}
+                onChange={(e) => setCheckpoint(e.target.value)}
+              >
+                <option value="">Select trained model</option>
+                {currentRuns
+                  .filter(
+                    (r) =>
+                      r.status === "completed" && r.kind.endsWith("_train"),
+                  )
+                  .map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.kind} · {r.id.slice(0, 8)}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <div className="actions space-top">
+              <button
+                className="btn ghost"
+                disabled={!checkpoint}
+                onClick={() => submit("benchmark_inference")}
+              >
+                Benchmark inference
+              </button>
+              <button
+                className="btn ghost"
+                disabled={!checkpoint}
+                onClick={() => submit("blade_inference")}
+              >
+                Blade inference
+              </button>
+            </div>
+          </Panel>
+          <Panel title="Training monitor" action={runPicker}>
+            {runDetails}
+            {selected?.kind.endsWith('_train') && <LossChart events={lossEvents}/>}
+            {selected?.status === "completed" &&
+              selected.kind.endsWith("_train") && (
+                <button className="btn ghost" onClick={() => go("validation")}>
+                  See validation
+                </button>
+              )}
+          </Panel>
+        </>
+      );
+      break;
+    case "simulation":
+      body = (
+        <>
+          <div className="simulation-layout">
+            <BladeViewer title="Thermal simulation viewport" field={field} />
+            <Panel
+              title="Simulation inspector"
+              sub="1D spanwise model · projected onto 3D"
+            >
+              <div className="inspector-fields">
+                <Inputs section="blade" {...{ config, setConfig }} />
+              </div>
+              <div className="actions space-top">
+                <button
+                  className="btn primary"
+                  disabled={!projectId}
+                  onClick={() => submit("blade_simulation")}
+                >
+                  <Play size={16} /> Run simulation
+                </button>
+              </div>
+              {runPicker}
+              {selected &&
+                JSON.stringify(selected.config.blade) !==
+                  JSON.stringify(config.blade) && (
+                  <Notice>
+                    Inputs changed. This field belongs to the previous
+                    configuration; run again to update it.
+                  </Notice>
+                )}
+              {runDetails}
+            </Panel>
+          </div>
+          {field && (
+            <Panel
+              title={`Stored frame · ${field.method} · ${field.time.toFixed(2)} ${field.units === "K" ? "s" : "normalized time"}`}
+            >
+              <div className="scrubber">
+                <button
+                  className="btn ghost compact"
+                  onClick={() => setPlaying(!playing)}
+                >
+                  {playing ? "Pause" : "Play"}
+                </button>
+                <button
+                  className="btn ghost compact"
+                  onClick={() => setFrame(Math.max(0, frame - 1))}
+                >
+                  −1
+                </button>
+                <input
+                  aria-label="Time frame"
+                  type="range"
+                  min="0"
+                  max={field.frames - 1}
+                  value={frame}
+                  onChange={(e) => setFrame(Number(e.target.value))}
+                />
+                <button
+                  className="btn ghost compact"
+                  onClick={() =>
+                    setFrame(Math.min(field.frames - 1, frame + 1))
+                  }
+                >
+                  +1
+                </button>
+                <select
+                  aria-label="Playback speed"
+                  value={speed}
+                  onChange={(e) => setSpeed(Number(e.target.value))}
+                >
+                  <option value=".5">0.5×</option>
+                  <option value="1">1×</option>
+                  <option value="2">2×</option>
+                </select>
+              </div>
+              <p>
+                Range: {Math.min(...field.values).toFixed(2)}–
+                {Math.max(...field.values).toFixed(2)} {field.units} · Run{" "}
+                {field.run_id}
+              </p>
+              <Plot field={field} />
+            </Panel>
+          )}
+        </>
+      );
+      break;
+    case "results":
+    case "validation":
+      body = (
+        <>
+          <Panel title={pageNames[page]} action={runPicker}>
+            {runDetails}
+            {field && (
+              <>
+                <p>
+                  {field.method} · {field.provenance}
+                </p>
+                <Plot field={field} />
+                <div className="actions">
+                  {["prediction", "reference", "error"].map((c) => (
+                    <button
+                      className="btn ghost compact"
+                      key={c}
+                      onClick={() => setComponent(c)}
+                    >
+                      {c}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+          </Panel>
+          {matrices.length === 3 && (
+            <div className="grid three">
+              {matrices.map((m) => {
+                const reference = matrices[1].values.flat(),
+                  prediction = matrices[0].values.flat(),
+                  range =
+                    m.component === "error"
+                      ? ([0, Math.max(...m.values.flat())] as [number, number])
+                      : ([
+                          Math.min(...reference, ...prediction),
+                          Math.max(...reference, ...prediction),
+                        ] as [number, number]);
+                return (
+                  <Panel
+                    key={m.component}
+                    title={`${m.component} · ${m.units}`}
+                  >
+                    <Heatmap matrix={m} range={range} />
+                    <small>Time ↑ · position → · fixed comparison range</small>
+                  </Panel>
+                );
+              })}
+            </div>
+          )}
+          {matrices.length === 3 && <Panel title="Matching time-slice comparison"><TimeSlice prediction={matrices[0]} reference={matrices[1]} frame={frame}/><input type="range" aria-label="Comparison time frame" min="0" max={matrices[0].time.length-1} value={Math.min(frame,matrices[0].time.length-1)} onChange={e=>setFrame(Number(e.target.value))}/></Panel>}
+          {selected?.kind.startsWith("blade") && <BladeViewer field={field} />}{" "}
+          {exports}
+        </>
+      );
+      break;
+    case "history":
+      body = (
+        <Panel title="Persisted run history">
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Run</th>
+                  <th>Kind</th>
+                  <th>Status</th>
+                  <th>Created</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {runs.map((r) => (
+                  <tr key={r.id}>
+                    <td className="mono">{r.id.slice(0, 8)}</td>
+                    <td>{r.kind}</td>
+                    <td>{r.status}</td>
+                    <td>{new Date(r.created_at).toLocaleString()}</td>
+                    <td>
+                      <button
+                        className="btn ghost compact"
+                        onClick={() => {
+                          setSelectedId(r.id);
+                          go("results");
+                        }}
+                      >
+                        Reopen
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Panel>
+      );
+      break;
+    case "scenarios":
+      body = (
+        <>
+          <Panel title="Compare stored runs" action={runPicker}>
+            <p>
+              Select two completed runs. The API checks project, domain, units
+              and blade configuration before comparison.
+            </p>
+            <label className="field">
+              <span>Comparison run</span>
+              <select
+                value={compareId}
+                onChange={(e) => {
+                  setCompareId(e.target.value);
+                  setComparison(null);
+                }}
+              >
+                <option value="">Select second run</option>
+                {currentRuns
+                  .filter(
+                    (r) => r.status === "completed" && r.id !== selected?.id,
+                  )
+                  .map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.kind} · {r.id.slice(0, 8)}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <div className="actions space-top">
+              <button
+                className="btn primary"
+                disabled={!selected || !compareId}
+                onClick={async () => {
+                  try {
+                    setComparison(
+                      await api(`/runs/${selected!.id}/compare/${compareId}`),
+                    );
+                    setMessage("Runs are compatible.");
+                  } catch (e) {
+                    setComparison(null);
+                    setMessage((e as Error).message);
+                  }
+                }}
+              >
+                Compare
+              </button>
+            </div>
+          </Panel>
+          {comparison && (
+            <div className="grid two">
+              {[comparison.left, comparison.right].map((r) => (
+                <Panel key={r.id} title={r.kind} sub={r.id}>
+                  <dl>
+                    {Object.entries(r.config.blade).map(([k, v]) => (
+                      <Fragment key={k}>
+                        <dt>{k}</dt>
+                        <dd>{v}</dd>
+                      </Fragment>
+                    ))}
+                    {Object.entries(r.metrics).map(([k, v]) => (
+                      <Fragment key={k}>
+                        <dt>{k}</dt>
+                        <dd>{v === null ? "undefined" : String(v)}</dd>
+                      </Fragment>
+                    ))}
+                  </dl>
+                </Panel>
+              ))}
+            </div>
+          )}
+        </>
+      );
+      break;
+    case "twin":
+      body = (
+        <>
+          <Notice>
+            Playback uses stored frames, not live telemetry. No sensor
+            connection or asset-health claim.
+          </Notice>
+          <BladeViewer field={field} />
+          {runPicker}
+          {field && (
+            <div className="scrubber">
+              <button
+                className="btn ghost"
+                onClick={() => setPlaying(!playing)}
+              >
+                {playing ? "Pause" : "Play"}
+              </button>
+              <input
+                type="range"
+                min="0"
+                max={field.frames - 1}
+                value={frame}
+                onChange={(e) => setFrame(Number(e.target.value))}
+              />
+              <span>{field.time.toFixed(2)}</span>
+            </div>
+          )}
+        </>
+      );
+      break;
+    case "reports":
+      body = (
+        <Panel
+          title="Run exports"
+          sub="Selected run, inputs, provenance and limitations"
+        >
+          {runPicker}
+          {runDetails}
+          {exports}
+        </Panel>
+      );
+      break;
+    case "docs":
+      body = (
+        <>
+          <Panel title="Getting started">
+            <ol className="docs-list">
+              <li>Create a project or use the guided example.</li>
+              <li>
+                Prepare the benchmark dataset and train the benchmark PINN.
+              </li>
+              <li>
+                Inspect held-out prediction, analytic reference, error and
+                metrics.
+              </li>
+              <li>
+                Run the blade numerical simulation; train the separate blade
+                PINN if desired.
+              </li>
+              <li>Export the selected run’s CSV, JSON or PDF report.</li>
+            </ol>
+          </Panel>
+          <Panel title="Interpretation">
+            <p>
+              The blade model has fixed endpoints, constant section and
+              properties, and distributed convection. It omits fluid flow,
+              stress, 3D conduction and measured sensor validation. Poor PINN
+              convergence is shown honestly; numerical and trained fields remain
+              distinct.
+            </p>
+          </Panel>
+        </>
+      );
+      break;
+    case "settings":
+      body = (
+        <Panel title="Preferences">
+          <label className="field">
+            <span>Appearance</span>
+            <select value={theme} onChange={(e) => setTheme(e.target.value)}>
+              <option value="dark">Dark</option>
+              <option value="light">Light</option>
+            </select>
+          </label>
+          <p>
+            Project data, runs and checkpoints are stored on the local API. Only
+            appearance and selected project are browser preferences.
+          </p>
+          <button className="btn ghost" onClick={importLegacyDraft}>
+            Import legacy browser configuration as draft
+          </button>
+        </Panel>
+      );
+      break;
+  }
+  return (
+    <div className="page">
+      <div className="page-heading">
+        <div>
+          <div className="eyebrow">AEROTWIN / RESEARCH</div>
+          <h1>{pageNames[page]}</h1>
+          <p>
+            {online ? "API connected" : "API offline"} ·{" "}
+            {projectId
+              ? projects.find((p) => p.id === projectId)?.name
+              : "No project selected"}
+          </p>
+        </div>
+        <select
+          className="project-switcher"
+          aria-label="Current project"
+          value={projectId}
+          onChange={(e) => setProjectId(e.target.value)}
+        >
+          <option value="">Select project</option>
+          {projects.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      </div>
+      {error && (
+        <div className="notice" role="alert">
+          {error}{" "}
+          <button className="btn ghost compact" onClick={refresh}>
+            Retry
+          </button>
+        </div>
+      )}
+      {message && (
+        <div className="notice" role="status">
+          {message}
+        </div>
+      )}
+      {body}
+    </div>
+  );
 }
-return <div className="page"><div className="page-heading"><div><div className="eyebrow">AEROTWIN / RESEARCH</div><h1>{pageNames[page]}</h1><p>{descriptions[page]}</p></div>{page==='overview'&&<button className="btn primary" onClick={()=>go('projects')}><Plus size={17}/> New project</button>}</div>{message&&<div className="notice" role="status"><Info size={17}/>{message}</div>}{body}</div>}

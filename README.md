@@ -1,129 +1,113 @@
 # AeroTwin
 
-### Physics-Informed Thermal Digital Twin for Aerospace Systems
+Physics-Informed Thermal Digital Twin for Aerospace Systems. This is a **single-user, localhost-only research workstation**: React 18 + TypeScript + Vite + Three.js in the browser, FastAPI + SQLite metadata + a separate Python worker, NumPy finite differences and PyTorch PINNs on CPU. No GPU, cloud account or external dataset is required.
 
-AeroTwin is an aerospace thermal simulation project that aims to develop a Physics-Informed Neural Network (PINN) based digital twin for predicting temperature distributions in turbine blades.
+## Fresh Windows PowerShell setup
 
-## Objectives
+Prerequisites: Python 3.11 (`py -3.11`), Node.js/npm and PowerShell. Run from the repository root:
 
-- Model transient heat transfer using governing physical equations.
-- Develop physics-informed neural networks for temperature prediction.
-- Evaluate model performance using simulation and experimental datasets.
-- Visualize thermal distributions through an interactive 3D interface.
+```powershell
+Set-Location C:\Users\Asus\AeroTwin
+.\scripts\setup.ps1
+.\scripts\start.ps1
+```
 
-## Technology Stack
+Open <http://127.0.0.1:5173/>. API docs: <http://127.0.0.1:8000/docs>; health: <http://127.0.0.1:8000/api/v1/health>; readiness: <http://127.0.0.1:8000/api/v1/ready>. Stop processes started by `start.ps1` with `./scripts/stop.ps1`.
 
-- Python
-- PyTorch
-- DeepXDE
-- NumPy and Pandas
-- Matplotlib
-- Jupyter Notebook
-- React.js
-- Three.js
+If PowerShell's execution policy blocks scripts, run the commands manually in **three PowerShell windows** after setup:
+
+```powershell
+Set-Location C:\Users\Asus\AeroTwin
+.\.venv\Scripts\python.exe -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
+```
+
+```powershell
+Set-Location C:\Users\Asus\AeroTwin
+.\.venv\Scripts\python.exe -m backend.worker
+```
+
+```powershell
+Set-Location C:\Users\Asus\AeroTwin\frontend
+npm run dev -- --host 127.0.0.1
+```
+
+Stop each with Ctrl+C. `scripts/setup.ps1` is repeatable: it reuses `.venv`, upgrades the schema, and uses `npm ci` with the committed lockfile. Python versions are pinned in `requirements.txt`. Runtime arrays, weights, SQLite data and uploads live under ignored `runtime/` (override with `AEROTWIN_DATA`). The API is bound to localhost; Vite proxies `/api` to port 8000.
+
+## Workflow
+
+1. **Guided example** creates or reopens one benchmark project and prepares its analytic dataset. The same click does not create a duplicate active job. Click **Train benchmark** to start the CPU PINN.
+2. **Validation** reads real held-out prediction, analytic reference, absolute-error fields and metrics from the completed run. Short CPU smoke training can converge poorly; no threshold is claimed.
+3. **Simulation** runs the independent 1D implicit blade solver with editable SI parameters. The numerical result works before any PINN exists.
+4. **Training** can train a separate scaled blade PINN, reload a saved checkpoint for inference, and reject a checkpoint whose blade configuration no longer matches.
+5. **Reports** download stored fields as CSV, run configuration/metrics as JSON, and a PDF with a final profile figure. Runs and artifacts survive service restarts.
+
+The worker is a separate bounded process and claims one queued run at a time. The browser polls durable states and shows actual recorded training losses. `GET /api/v1/ready` distinguishes API/storage from worker heartbeat. The database contains metadata; numeric fields are non-pickled NPZ arrays and model state dictionaries are loaded with `weights_only=True`.
+
+## Physics and provenance
+
+The dimensionless benchmark uses `u_t = 0.4 u_xx`, zero Dirichlet boundaries and `u(x,0)=sin(πx)` on `[0,1]²`. Its analytic reference is `exp(-0.4π²t)sin(πx)`. The generator retains 256 × 201 samples, a 51,456-row CSV with `x,time,temperature`, and an NPZ whose `usol` is indexed `[x,t]`. These files are two formats of **one** experiment. Generate them with:
+
+```powershell
+python scripts\generate_heat_data.py
+python scripts\inspect_datasets.py
+```
+
+The blade uses `ρcₚA T_t = kA T_ss − hP(T−T∞)` with a prescribed root, hot tip, uniform initial interior, constant section/properties, distributed convection and backward-Euler centered-space finite differences. The 1D span result is projected onto the procedural blade display mesh by `s/L = (displayY−0.25)/2.85`. The platform remains neutral. Temperatures are in K. This is **not** a 3D PDE, CFD, FEM, measured telemetry, stress analysis or certified material prediction. Material numbers are illustrative assumptions.
+
+The PINN uses tanh multilayer perceptrons and automatic differentiation of first-time and second-space derivatives. The blade residual is scaled with normalized space/time and temperature divided by 1000. An optional, explicitly selected built-in benchmark dataset adds a weighted supervised loss; its SHA-256 version is snapshotted. Random collocation, initial and boundary samples are separate from a regular 65 × 41 held-out evaluation grid. Metrics are MAE, RMSE, maximum absolute error, and relative L2 (`null` when the reference norm is zero). Saved runs include inputs, seed, architecture, weights, loss components, device and evaluated fields. See [methodology](docs/methodology.md).
 
 ## Datasets
 
-- AgentFEM — Controlled Transient Heat
-- Unsteady Heat
-- DeepXDE — Synthetic Heat Equation Dataset
-- LS89 Turbine Dataset
+CSV and safe numeric NPZ uploads are limited to 5 MB; uploaded arrays are not loaded with pickle. The built-in benchmark works without downloads. AgentFEM, Unsteady Heat and LS89 are optional external sources; their presence is reported by `/api/v1/capabilities`. Their schema mappings require inspection of actual local files first. LS89 provenance remains unverified. No private data is downloaded automatically. Preserve local data under `datasets/`.
 
-Datasets are maintained separately in shared Google Drive storage and excluded from version control.
+## Verification
 
-## Project Structure
-
-```text
-AeroTwin/
-├── backend/
-├── datasets/
-├── docs/
-├── frontend/
-├── models/
-├── notebooks/
-├── scripts/
-├── .gitignore
-└── README.md
+```powershell
+python -m pytest -q
+python scripts\evaluate.py --epochs 50
+Set-Location frontend
+npm test
+npm run test:e2e
+npm run build
 ```
 
-## Development Team
+The evaluation script prints a newly executed run ID and metrics. A CPU smoke run is for plumbing, not an accuracy guarantee. The frontend build includes TypeScript checking. The end-to-end test requires the API, worker and frontend to be running and a Playwright Chromium installation (`npx playwright install chromium` if not cached); screenshots are written under ignored `runtime/qa/`. There is no separate lint configuration yet. See [executed results](docs/results.md), [presentation outline](docs/presentation.md) and [five-minute walkthrough](docs/demo.md).
 
-- Saroswat Das
-- Abhirup Mondal
-- Om Lothe
-- Tejesh Maddala
+## Troubleshooting
 
-## Development Workflow
+- **API offline:** verify port 8000 and `/api/v1/health`, then reload the browser. Do not mistake the neutral preview for a computed field.
+- **Run queued:** start `python -m backend.worker`; readiness reports the worker heartbeat.
+- **PINN loss remains high:** use more epochs/collocation points, inspect per-component losses, and compare against reference; do not relabel poor results as validated.
+- **WebGL unavailable:** the stored field table and plots remain accessible.
+- **Port in use:** stop the previous local process; do not expose the API publicly.
 
-Each team member contributes through a dedicated Git branch. Contributions are reviewed and integrated into the main branch through pull requests.
+## Development team
+
+Saroswat Das, Abhirup, Om and Tejesh. The original React/Three.js UI and procedural airfoil contribution remain credited in Git history. This implementation preserves that foundation while replacing fixture data with computed, persisted results.
+
+## Research Notebooks
+
+The research notebooks should be executed in the following order:
+
+| Notebook                         | Purpose                                              |
+| -------------------------------- | ---------------------------------------------------- |
+| 01_dataset_exploration.ipynb     | Dataset exploration and quality assessment           |
+| 02_mathematical_modeling.ipynb   | Heat equation modeling and mathematical verification |
+| 03_baseline_neural_network.ipynb | Neural network training and evaluation               |
+
+Research notebook dependencies are maintained separately in `requirements-research.txt`. Use a separate Python environment with compatible dependencies.
+
+Refer to [Model Documentation](models/README.md) for model configuration and reproduction instructions.
 
 ## Project Status
 
 Under active development as part of the Data Science and Machine Learning Internship at Infotact Solutions.
 
-## Environment Setup
+The application integrates numerical thermal simulation, physics-informed neural networks, scientific validation and interactive 3D visualization. Further accuracy optimization and scientific verification are in progress.
 
-### Python Environment
+## Team Members
 
-Create and activate a virtual environment:
-
-```powershell
-python -m venv .venv
-.venv\Scripts\Activate.ps1
-```
-
-Install the required Python dependencies:
-
-```powershell
-python -m pip install -r requirements.txt
-```
-
-### PyTorch Installation
-
-For NVIDIA GPUs with compatible CUDA drivers:
-
-```powershell
-python -m pip install torch --index-url https://download.pytorch.org/whl/cu128
-```
-
-For CPU-only systems:
-
-```powershell
-python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
-```
-
-Verify the installation:
-
-```powershell
-python -c "import torch; print(torch.__version__); print(torch.cuda.is_available())"
-```
-
-### Research Notebooks
-
-The notebooks should be executed in the following order:
-
-| Notebook | Purpose |
-|---|---|
-| 01_dataset_exploration.ipynb | Dataset exploration and quality assessment |
-| 02_mathematical_modeling.ipynb | Heat equation modeling and mathematical verification |
-| 03_baseline_neural_network.ipynb | Neural network training, evaluation and checkpoint generation |
-
-### Frontend Setup
-
-```powershell
-cd frontend
-npm ci
-npm run dev
-```
-
-The frontend provides an interactive 3D turbine blade visualization and research workspace.
-
-### Model Checkpoints
-
-Trained model weights are generated locally and excluded from version control. Refer to [Model Documentation](models/README.md) for model configuration, evaluation results and reproduction instructions.
-
-### Current Research Status
-
-The initial development phase establishes the mathematical foundation, dataset analysis, supervised neural network baseline and interactive 3D visualization scaffold.
-
-Physics-informed training and numerical solver integration will be introduced in subsequent development phases.
+- Saroswat Das
+- Abhirup Mondal
+- Om Lothe
+- Tejesh Maddala

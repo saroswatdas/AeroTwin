@@ -1,0 +1,177 @@
+:root {
+  --bg: #0a1322;
+  --surface: #142235;
+  --surface2: #1a2d43;
+  --border: #30445a;
+  --text: #edf4fa;
+  --muted: #a5b6c9;
+  --accent: #42d4ec;
+  --input: #0d1b2c;
+}
+.light {
+  --bg: #eef3f8;
+  --surface: #fff;
+  --surface2: #e8eef5;
+  --border: #d3dde8;
+  --text: #17263a;
+  --muted: #52657c;
+  --accent: #08788e;
+  --input: #f4f7fa;
+}
+.app-shell {
+  grid-template-columns: 224px minmax(0, 1fr);
+}
+.sidebar {
+  background: #0a1322;
+}
+.sidebar .brand strong,
+.sidebar .nav-item.active {
+  color: #e9f7fb;
+}
+.sidebar .nav-item.active {
+  background: #164157;
+}
+.light .sidebar {
+  background: #17283b;
+}
+.light .sidebar .nav-item {
+  color: #b9cbdb;
+}
+.viewport {
+  background: #08111c;
+  min-height: 440px;
+}
+.simulation-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 328px;
+  gap: 16px;
+  min-width: 0;
+}
+.simulation-layout > .panel.viewer {
+  min-height: 560px;
+}
+.simulation-layout > .panel:last-child {
+  max-height: 660px;
+  overflow: auto;
+}
+.inspector-fields {
+  max-height: 400px;
+  overflow: auto;
+  padding-right: 4px;
+}
+.inspector-fields .form-grid {
+  grid-template-columns: 1fr;
+}
+.project-switcher {
+  width: min(280px, 100%);
+}
+.scrubber {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.scrubber input[type="range"] {
+  flex: 1;
+  padding: 0;
+  min-height: 36px;
+}
+.scrubber select {
+  width: 75px;
+}
+.line-plot {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 250px;
+  margin: 12px 0;
+}
+.field-fallback {
+  padding: 10px 16px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.field-fallback .table-wrap {
+  max-height: 250px;
+}
+.mono {
+  font-family: Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.metric strong,
+td,
+dd {
+  font-variant-numeric: tabular-nums;
+}
+.landing .hero h1 {
+  font-size: clamp(44px, 5vw, 70px);
+  letter-spacing: -0.055em;
+}
+.landing .hero {
+  gap: 35px;
+}
+.landing .hero .viewport {
+  min-height: 440px;
+}
+.sidebar .brand small {
+  font-size: 6px;
+  letter-spacing: 0.04em;
+}
+@media (max-width: 1050px) {
+  .simulation-layout {
+    grid-template-columns: 1fr;
+  }
+  .simulation-layout > .panel:last-child {
+    max-height: none;
+  }
+  .inspector-fields {
+    max-height: none;
+  }
+  .inspector-fields .form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 850px) {
+  .app-shell {
+    grid-template-columns: 1fr;
+  }
+  .sidebar {
+    width: 260px;
+  }
+}
+@media (max-width: 580px) {
+  .inspector-fields .form-grid {
+    grid-template-columns: 1fr;
+  }
+  .simulation-layout > .panel.viewer {
+    min-height: 390px;
+  }
+  .viewport {
+    min-height: 320px;
+  }
+  .page-heading {
+    width: 100%;
+  }
+  .project-switcher {
+    width: 100%;
+  }
+  .view-tools {
+    flex-wrap: wrap;
+  }
+  .scrubber {
+    flex-wrap: wrap;
+  }
+  .scrubber input[type="range"] {
+    min-width: 140px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition: none !important;
+    animation: none !important;
+  }
+}

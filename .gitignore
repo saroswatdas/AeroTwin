@@ -225,6 +225,9 @@ __marimo__/
 # AeroTwin - Local datasets
 /datasets/*
 !/datasets/README.md
+/runtime/
+/frontend/test-results/
+/frontend/playwright-report/
 
 # Trained model weights and checkpoints
 *.pt
