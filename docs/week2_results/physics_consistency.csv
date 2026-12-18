@@ -1,0 +1,5 @@
+﻿Metric,Baseline ANN,PINN
+Mean Absolute Residual,0.06826658,0.02252169
+Mean Squared Residual,0.032060582,0.0013399249
+Maximum Absolute Residual,3.821678,0.5022989
+Residual RMSE,0.17905469,0.036604986
