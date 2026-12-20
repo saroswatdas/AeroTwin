@@ -87,17 +87,48 @@ Saroswat Das, Abhirup, Om and Tejesh. The original React/Three.js UI and procedu
 
 ## Research Notebooks
 
-The research notebooks should be executed in the following order:
+The research notebooks should be executed in the following order.
 
-| Notebook                         | Purpose                                              |
-| -------------------------------- | ---------------------------------------------------- |
-| 01_dataset_exploration.ipynb     | Dataset exploration and quality assessment           |
-| 02_mathematical_modeling.ipynb   | Heat equation modeling and mathematical verification |
-| 03_baseline_neural_network.ipynb | Neural network training and evaluation               |
+| Notebook | Purpose |
+|---|---|
+| 01_dataset_exploration.ipynb | Dataset exploration and quality assessment |
+| 02_mathematical_modeling.ipynb | Heat equation modelling and mathematical verification |
+| 03_baseline_neural_network.ipynb | Supervised neural network training and evaluation |
+| 04_physics_informed_neural_network.ipynb | PINN training, physics verification and comparative evaluation |
 
-Research notebook dependencies are maintained separately in `requirements-research.txt`. Use a separate Python environment with compatible dependencies.
+Research notebook dependencies are maintained separately
+in `requirements-research.txt`.
 
-Refer to [Model Documentation](models/README.md) for model configuration and reproduction instructions.
+### PINN Evaluation Results
+
+The physics-informed neural network was evaluated against
+the analytical solution of the one-dimensional transient
+heat equation using 10,000 independently sampled points.
+
+| Metric | Baseline ANN | PINN |
+|---|---:|---:|
+| MAE | 0.00107422 | 0.00239059 |
+| RMSE | 0.00127767 | 0.00286193 |
+| R² Score | 0.99995816 | 0.99978995 |
+| Relative L2 Error | 0.5015% | 1.1234% |
+| Mean Squared Physics Residual | 0.03206058 | 0.00133992 |
+
+The PINN achieved a 95.82% reduction in mean squared
+physics residual compared with the supervised baseline.
+
+### Research Artifacts
+
+- [Model Documentation](models/README.md)
+- [Model Comparison](docs/week2_results/model_comparison.csv)
+- [Physics Consistency](docs/week2_results/physics_consistency.csv)
+- [Boundary Condition Evaluation](docs/week2_results/boundary_conditions.csv)
+- [Temperature Heatmaps](docs/week2_results/temperature_heatmaps.png)
+- [Performance Visualization](docs/week2_results/model_comparison.png)
+- [Prediction Export Script](scripts/export_pinn_predictions.py)
+
+The current research benchmark uses a dimensionless
+one-dimensional heat equation. Multidimensional turbine
+geometry validation remains future work.
 
 ## Project Status
 
