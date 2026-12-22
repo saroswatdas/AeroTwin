@@ -83,7 +83,7 @@ The evaluation script prints a newly executed run ID and metrics. A CPU smoke ru
 
 ## Development team
 
-Saroswat Das, Abhirup, Om and Tejesh. The original React/Three.js UI and procedural airfoil contribution remain credited in Git history. This implementation preserves that foundation while replacing fixture data with computed, persisted results.
+Saroswat Das, Abhirup Mondal, Om Lothe and Tejesh Maddala. The original React/Three.js UI and procedural airfoil contribution remain credited in Git history. This implementation preserves that foundation while replacing fixture data with computed, persisted results.
 
 ## Research Notebooks
 
@@ -95,6 +95,7 @@ The research notebooks should be executed in the following order.
 | 02_mathematical_modeling.ipynb | Heat equation modelling and mathematical verification |
 | 03_baseline_neural_network.ipynb | Supervised neural network training and evaluation |
 | 04_physics_informed_neural_network.ipynb | PINN training, physics verification and comparative evaluation |
+| 05_spatial_sampling.ipynb | Collocation point generation, spatial sampling, density analysis and coverage validation |
 
 Research notebook dependencies are maintained separately
 in `requirements-research.txt`.
@@ -115,6 +116,46 @@ heat equation using 10,000 independently sampled points.
 
 The PINN achieved a 95.82% reduction in mean squared
 physics residual compared with the supervised baseline.
+
+### Spatial and Temporal Sampling
+
+A reproducible sampling framework was implemented for
+physics-informed neural network training using randomized
+collocation points across the normalized space-time domain.
+
+| Sampling Category | Number of Points |
+|---|---:|
+| Interior Collocation | 10,000 |
+| Initial Condition | 1,000 |
+| Boundary Condition | 2,000 |
+| Total | 13,000 |
+
+#### Sampling Coverage Analysis
+
+| Grid Resolution | Coverage |
+|---|---:|
+| 10 × 10 | 100.00% |
+| 20 × 20 | 100.00% |
+| 40 × 40 | 99.88% |
+| 50 × 50 | 97.60% |
+| 80 × 80 | 79.66% |
+
+Sampling reproducibility is maintained using a fixed
+random seed of 42.
+
+Automated tests verify sampling dimensions, domain
+constraints, initial conditions, boundary conditions,
+reproducibility and invalid input handling.
+
+#### Sampling Resources
+
+- [Sampling Script](scripts/generate_collocation_points.py)
+- [Sampling Notebook](notebooks/05_spatial_sampling.ipynb)
+- [Automated Tests](tests/test_sampling.py)
+- [Sampling Distribution](docs/week2_results/sampling/sampling_distribution.png)
+- [Sampling Density](docs/week2_results/sampling/sampling_density.png)
+- [Coverage Analysis](docs/week2_results/sampling/sampling_coverage.png)
+- [Sampling Results](docs/week2_results/sampling/)
 
 ### Research Artifacts
 

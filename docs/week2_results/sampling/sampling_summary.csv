@@ -1,0 +1,4 @@
+Sampling Type,Number of Points,Dimensions
+Interior Collocation,10000,"(10000, 2)"
+Initial Condition,1000,"(1000, 2)"
+Boundary Condition,2000,"(2000, 2)"
