@@ -1,0 +1,133 @@
+{
+  "description": "CPU verification, dimensionless heat benchmark. IDs belong to the test database. The 50-epoch trial is a short run with the same network.",
+  "runs": [
+    {
+      "id": "6b21e11e-789c-4ac2-89c4-bbad397a4cb0",
+      "config": {
+        "blade": {
+          "length": 0.12,
+          "area": 0.0002,
+          "perimeter": 0.06,
+          "density": 8190,
+          "conductivity": 20,
+          "specific_heat": 435,
+          "root": 550,
+          "hot_tip": 1100,
+          "ambient": 600,
+          "initial": 600,
+          "h": 180,
+          "duration": 120
+        },
+        "pinn": {
+          "epochs": 50,
+          "layers": 3,
+          "width": 64,
+          "collocation": 512,
+          "learning_rate": 0.001,
+          "seed": 42,
+          "physics_weight": 1,
+          "initial_weight": 5,
+          "boundary_weight": 5,
+          "data_weight": 1.0
+        },
+        "dataset_id": "9f0e68f5-2635-4887-878b-384cb20e76bf",
+        "data_version": "f4eb8c576a42960c7291bb4754072463bb61d9ed47652e51214f5ebba0ff6866"
+      },
+      "metrics": {
+        "mae": 0.09781889256928446,
+        "rmse": 0.13781827946161215,
+        "max_abs": 0.5665096938610077,
+        "relative_l2": 0.5323932491644218,
+        "samples": 2665,
+        "training_samples": 40640,
+        "split_seed": 42,
+        "best_epoch": 24,
+        "epochs_run": 48,
+        "stop_reason": "validation plateau",
+        "validation_mae": 0.11776583816260286,
+        "validation_rmse": 0.15468660463141956,
+        "validation_max_abs": 0.4685743890224148,
+        "validation_relative_l2": 0.4800939539858437,
+        "validation_samples": 5120,
+        "validation_mse": 0.023927945652397115,
+        "validation_r2": 0.4699098067772616,
+        "test_mae": 0.08609606243834095,
+        "test_rmse": 0.11579152617022263,
+        "test_max_abs": 0.39580419659614563,
+        "test_relative_l2": 0.5036182985830235,
+        "test_samples": 5376,
+        "test_mse": 0.013407677532829352,
+        "test_r2": 0.5967223263561252,
+        "device": "cpu",
+        "parameters": 8577,
+        "seed": 42,
+        "data_version": "f4eb8c576a42960c7291bb4754072463bb61d9ed47652e51214f5ebba0ff6866",
+        "reference": "analytic heat equation"
+      }
+    },
+    {
+      "id": "1f9acebc-4102-4a5a-a13a-e0187dbec6d0",
+      "config": {
+        "blade": {
+          "length": 0.12,
+          "area": 0.0002,
+          "perimeter": 0.06,
+          "density": 8190,
+          "conductivity": 20,
+          "specific_heat": 435,
+          "root": 550,
+          "hot_tip": 1100,
+          "ambient": 600,
+          "initial": 600,
+          "h": 180,
+          "duration": 120
+        },
+        "pinn": {
+          "epochs": 1000,
+          "layers": 3,
+          "width": 64,
+          "collocation": 512,
+          "learning_rate": 0.001,
+          "seed": 42,
+          "physics_weight": 1,
+          "initial_weight": 5,
+          "boundary_weight": 5,
+          "data_weight": 1.0
+        },
+        "dataset_id": "9f0e68f5-2635-4887-878b-384cb20e76bf",
+        "data_version": "f4eb8c576a42960c7291bb4754072463bb61d9ed47652e51214f5ebba0ff6866"
+      },
+      "metrics": {
+        "mae": 0.0017766802496291352,
+        "rmse": 0.0021465145086625144,
+        "max_abs": 0.01198780536651599,
+        "relative_l2": 0.00829200479145236,
+        "samples": 2665,
+        "training_samples": 40640,
+        "split_seed": 42,
+        "best_epoch": 920,
+        "epochs_run": 1000,
+        "stop_reason": "epoch limit",
+        "validation_mae": 0.0016131577976332225,
+        "validation_rmse": 0.0019932854825149768,
+        "validation_max_abs": 0.006896667182445418,
+        "validation_relative_l2": 0.006186471743971678,
+        "validation_samples": 5120,
+        "validation_mse": 3.973187014804964e-06,
+        "validation_r2": 0.9999119795947807,
+        "test_mae": 0.0017503826868972322,
+        "test_rmse": 0.00200422774758621,
+        "test_max_abs": 0.004320004212192363,
+        "test_relative_l2": 0.008717095297011682,
+        "test_samples": 5376,
+        "test_mse": 4.0169288641944924e-06,
+        "test_r2": 0.9998791783496002,
+        "device": "cpu",
+        "parameters": 8577,
+        "seed": 42,
+        "data_version": "f4eb8c576a42960c7291bb4754072463bb61d9ed47652e51214f5ebba0ff6866",
+        "reference": "analytic heat equation"
+      }
+    }
+  ]
+}
