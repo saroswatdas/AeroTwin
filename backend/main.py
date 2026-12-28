@@ -345,7 +345,7 @@ def field_data(run_id, component, frame, db):
                 "units": "dimensionless" if r.kind.startswith("benchmark") else "K",
                 "method": "analytic reference" if component == "reference" and r.kind.startswith("benchmark") else
                           "1D implicit finite difference" if r.kind == "blade_simulation" else "PyTorch PINN" if component == "prediction" else "numerical reference or absolute error",
-                "provenance": "1D spanwise model projected onto 3D geometry" if r.kind.startswith("blade") else "held-out regular evaluation grid"}
+                "provenance": "1D spanwise model projected onto 3D geometry" if r.kind.startswith("blade") else "regular analytical comparison grid"}
 
 
 @app.get("/api/v1/runs/{run_id}/fields")
@@ -372,7 +372,7 @@ def validation(run_id: str, db: DBSession = Depends(db_session)):
     if r.status != "completed": raise HTTPException(409, "Run not completed")
     if not r.kind.endswith(("train", "inference")): raise HTTPException(409, "No reference comparison for this run")
     return {"run_id": r.id, "reference": "analytic heat equation" if r.kind.startswith("benchmark") else "implicit 1D finite difference",
-            "evaluation_split": "regular grid excluded from random collocation and condition sampling",
+            "evaluation_split": "Regular comparison grid. Where present, validation_ and test_ scores use separate benchmark time groups.",
             "metric_definitions": {"mae": "mean |prediction-reference|", "rmse": "sqrt(mean squared error)",
                                    "max_abs": "maximum absolute error", "relative_l2": "L2(error)/L2(reference), null if reference norm is zero"},
             "metrics": json.loads(r.metrics)}
@@ -425,8 +425,7 @@ def export(run_id: str, format: str, db: DBSession = Depends(db_session)):
         lines = [f"Run ID: {r.id}", f"Project ID: {r.project_id}", f"Kind: {r.kind}", f"Created: {r.created_at.isoformat()}",
                  f"Status: {r.status}", "Method: " + ("1D implicit finite difference" if r.kind == "blade_simulation" else "PyTorch PINN training" if r.kind.endswith("train") else "PyTorch PINN checkpoint inference"),
                  "Blade outputs: 1D spanwise model projected onto 3D geometry" if r.kind.startswith("blade") else "Benchmark output: dimensionless analytic reference",
-                 "Inputs: " + json.dumps(json.loads(r.config))[:90],
-                 "Metrics: " + json.dumps(json.loads(r.metrics))[:90],
+                 "See following pages for the full configuration and measured results.",
                  "Limitations: reduced-order geometry; no CFD, stress, or sensor validation."]
         for i, line in enumerate(lines): pdf.drawString(50, 755 - i * 24, line)
         path = ARTIFACTS / run_id / "field.npz"
@@ -448,6 +447,29 @@ def export(run_id: str, format: str, db: DBSession = Depends(db_session)):
                 pdf.drawPath(shape)
                 pdf.setFont("Helvetica", 9)
                 pdf.drawString(75, 282, f"span 0 to {float(data['x'][-1]):.3g} · {low:.3g} to {high:.3g} {'K' if r.kind.startswith('blade') else 'dimensionless'}")
+        for title, items in [("Measured results", json.loads(r.metrics)), ("Run configuration", json.loads(r.config))]:
+            pdf.showPage()
+            pdf.setFont("Helvetica-Bold", 16)
+            pdf.drawString(48, 790, title)
+            pdf.setFont("Helvetica", 9)
+            pdf.drawString(48, 768, f"AeroTwin   /   {r.id}")
+            pdf.drawString(48, 749, "Validation selects the checkpoint. Test times are separate. Unprefixed errors use the comparison grid."
+                           if "test_rmse" in items else "Saved values for this run")
+            y = 720
+            rows = []
+            for key, value in items.items():
+                if isinstance(value, dict):
+                    rows.extend((key + "." + k, v) for k,v in value.items())
+                else:
+                    rows.append((key, value))
+            for key, value in rows:
+                if y < 45:
+                    pdf.showPage()
+                    pdf.setFont("Helvetica", 9)
+                    y = 772
+                pdf.drawString(48, y, key)
+                pdf.drawString(202, y, str(value) if value is not None else "N/A")
+                y -= 17
         pdf.save()
         return Response(output.getvalue(), media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="aerotwin-{run_id}.pdf"'})
     raise HTTPException(404, "Format must be csv, json or pdf")
