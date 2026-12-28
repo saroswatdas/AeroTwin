@@ -85,6 +85,16 @@ export default function Workspace(props: Props) {
     [datasetId, setDatasetId] = useState(""),
     [checkpoint, setCheckpoint] = useState("");
   const currentRuns = runs.filter((r) => r.project_id === projectId);
+  const trained = currentRuns.find(r => r.id === checkpoint && r.status === "completed");
+  const bladeMatches = trained?.kind === "blade_train" &&
+    (Object.keys(config.blade) as (keyof Config["blade"])[]).every(
+      key => config.blade[key] === trained.config.blade[key]);
+  useEffect(() => {
+    setDatasetId("");
+    setCheckpoint("");
+    setFrame(0);
+    setPlaying(false);
+  }, [projectId]);
   const availableRuns =
     page === "simulation" || page === "twin"
       ? currentRuns.filter((r) => r.kind.startsWith("blade"))
@@ -190,6 +200,17 @@ export default function Workspace(props: Props) {
       setMessage((e as Error).message);
     }
   }
+  async function prepareBenchmark(research: boolean) {
+    try {
+      const d = await api<{id:string}>(`/projects/${projectId}/datasets/benchmark`, json({}));
+      setDatasets(await api<typeof datasets>(`/projects/${projectId}/datasets`));
+      setDatasetId(d.id);
+      setConfig({...config, pinn: research
+        ? {...defaults.pinn, epochs:1000, layers:3, width:64, learning_rate:0.001, collocation:512, data_weight:1}
+        : {...config.pinn, data_weight:config.pinn.data_weight || 1}});
+      setMessage("Benchmark ready. Click Train benchmark to start.");
+    } catch(e) { setMessage((e as Error).message); }
+  }
   async function submit(kind: string) {
     if (!projectId) {
       setMessage("Create a project first.");
@@ -200,9 +221,10 @@ export default function Workspace(props: Props) {
         `/projects/${projectId}/runs`,
         json({
           kind,
-          config,
-          checkpoint_run_id: checkpoint || undefined,
-          dataset_id: datasetId || undefined,
+          config: kind === "benchmark_train" ? config :
+            {...config, pinn: {...config.pinn, data_weight: 0}},
+          checkpoint_run_id: kind.endsWith("_inference") ? checkpoint : undefined,
+          dataset_id: kind === "benchmark_train" && config.pinn.data_weight > 0 ? datasetId : undefined,
         }),
       );
       setSelectedId(r.id);
@@ -266,6 +288,23 @@ export default function Workspace(props: Props) {
   );
   const runDetails = selected ? (
     <>
+      {selected.metrics.test_rmse != null && (
+        <section aria-label="Benchmark scores">
+          <h3>Held-out benchmark scores</h3>
+          <p>Checkpoint from epoch {selected.metrics.best_epoch} of {selected.metrics.epochs_run}. Validation selects the weights. Test scores use separate times.</p>
+          <div className="table-wrap"><table>
+            <thead><tr><th>Metric</th><th>Validation</th><th>Test</th></tr></thead>
+            <tbody>{["mae","rmse","r2","relative_l2","max_abs","samples"].map(key =>
+              <tr key={key}><td>{key.toUpperCase().replace("_"," ")}</td>
+                {["validation","test"].map(group => {
+                  const v = selected.metrics[group+"_"+key];
+                  return <td key={group}>{typeof v === "number" ? key==="samples" ? v : v.toPrecision(5) : "—"}</td>;
+                })}
+              </tr>)}</tbody>
+          </table></div>
+          <h3>Regular grid and run details</h3>
+        </section>
+      )}
       <dl>
         <dt>Run ID</dt>
         <dd className="mono">{selected.id}</dd>
@@ -275,7 +314,7 @@ export default function Workspace(props: Props) {
         <dd>{selected.status}</dd>
         <dt>Created</dt>
         <dd>{new Date(selected.created_at).toLocaleString()}</dd>
-        {Object.entries(selected.metrics).map(([k, v]) => (
+        {Object.entries(selected.metrics).filter(([k]) => !/^(validation|test)_/.test(k)).map(([k, v]) => (
           <Fragment key={k}>
             <dt>{k}</dt>
             <dd>
@@ -812,6 +851,8 @@ export default function Workspace(props: Props) {
                     pinn: {
                       ...defaults.pinn,
                       epochs: 1000,
+                      layers: 3,
+                      learning_rate: 0.001,
                       width: 64,
                       collocation: 512,
                     },
@@ -825,7 +866,7 @@ export default function Workspace(props: Props) {
           <Notice>
             Automatic differentiation computes the PDE residual. Initial and
             boundary losses use independently sampled points. Evaluation uses a
-            separate held-out grid. Set a positive data loss weight and select a
+            regular comparison grid. Set a positive data loss weight and select a
             benchmark dataset for supervised training.
           </Notice>
         </>
@@ -846,6 +887,14 @@ export default function Workspace(props: Props) {
               >
                 <Play size={16} /> Train benchmark
               </button>
+              <button className="btn ghost" disabled={!projectId}
+                onClick={() => prepareBenchmark(false)}>Use supervised benchmark</button>
+              <button className="btn ghost" disabled={!projectId}
+                onClick={() => prepareBenchmark(true)}>Load 1,000-epoch preset</button>
+              <p>{config.pinn.epochs} epochs · {config.pinn.layers} × {config.pinn.width} tanh · {config.pinn.collocation} points per epoch</p>
+              <p>{config.pinn.data_weight > 0 && datasetId ?
+                "Supervised training · separate validation and test times" :
+                config.pinn.data_weight > 0 ? "Select a benchmark dataset first." : "Physics-only training"}</p>
             </Panel>
             <Panel
               title="Blade PINN"
@@ -866,6 +915,8 @@ export default function Workspace(props: Props) {
           >
             <label className="field">
               <span>Checkpoint</span>
+              {trained?.kind === "blade_train" && !bladeMatches &&
+                <small>Blade settings changed. Restore the training inputs or train again.</small>}
               <select
                 value={checkpoint}
                 onChange={(e) => setCheckpoint(e.target.value)}
@@ -886,14 +937,14 @@ export default function Workspace(props: Props) {
             <div className="actions space-top">
               <button
                 className="btn ghost"
-                disabled={!checkpoint}
+                disabled={trained?.kind !== "benchmark_train"}
                 onClick={() => submit("benchmark_inference")}
               >
                 Benchmark inference
               </button>
               <button
                 className="btn ghost"
-                disabled={!checkpoint}
+                disabled={!bladeMatches}
                 onClick={() => submit("blade_inference")}
               >
                 Blade inference
@@ -1222,7 +1273,7 @@ export default function Workspace(props: Props) {
                 Prepare the benchmark dataset and train the benchmark PINN.
               </li>
               <li>
-                Inspect held-out prediction, analytic reference, error and
+                Inspect the prediction, analytic reference, error and
                 metrics.
               </li>
               <li>
