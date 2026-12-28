@@ -40,12 +40,14 @@ def predict(model, kind, config, nx=65, nt=41):
     return span, times, values * 1000, raw
 
 
-def train(config, kind, progress, canceled, supervised=None):
+def train(config, kind, progress, canceled, supervised=None, validation=None):
     p = config["pinn"]
     torch.manual_seed(p["seed"])
     np.random.seed(p["seed"])
     model = network(p["layers"], p["width"])
     opt = torch.optim.Adam(model.parameters(), lr=p["learning_rate"])
+    best, stale, best_state = float("inf"), 0, None
+    schedule = torch.optim.lr_scheduler.ReduceLROnPlateau(opt, patience=3, factor=0.5)
     c = config["blade"]
     root = 0 if kind == "benchmark_train" else c["root"] / 1000
     tip = 0 if kind == "benchmark_train" else c["hot_tip"] / 1000
@@ -67,10 +69,34 @@ def train(config, kind, progress, canceled, supervised=None):
             sampled = rng.integers(0, len(data_points), size=min(64, len(data_points)))
             ld = (model(data_points[sampled]) - data_values[sampled]).square().mean()
         loss = p["physics_weight"] * lp + p["initial_weight"] * li + p["boundary_weight"] * lb + p["data_weight"] * ld
-        opt.zero_grad(); loss.backward(); opt.step()
+        if not torch.isfinite(loss):
+            raise ValueError("Training diverged. Reduce the learning rate or loss weights.")
+        opt.zero_grad()
+        loss.backward()
+        torch.nn.utils.clip_grad_norm_(model.parameters(), 10., error_if_nonfinite=True)
+        opt.step()
         if epoch == 1 or epoch % max(1, p["epochs"] // 25) == 0 or epoch == p["epochs"]:
             item = {"epoch": epoch, "total": float(loss.detach()), "physics": float(lp.detach()),
                     "initial": float(li.detach()), "boundary": float(lb.detach()), "supervised": float(ld.detach()),
                     "elapsed_seconds": round(time.monotonic() - start, 3)}
-            history.append(item); progress(item)
+            if validation is not None:
+                vx, vy = validation
+                with torch.no_grad():
+                    score = (model(vx) - vy).square().mean().item()
+                if not np.isfinite(score):
+                    raise ValueError("Validation loss diverged")
+                item.update(validation_mse=score, learning_rate=opt.param_groups[0]["lr"])
+                if score < best:
+                    best, stale, best_epoch = score, 0, epoch
+                    best_state = {k: v.detach().clone() for k, v in model.state_dict().items()}
+                else:
+                    stale += 1
+                schedule.step(score)
+                item.update(best_epoch=best_epoch, early_stopped=stale >= 12)
+            history.append(item)
+            progress(item)
+            if stale >= 12:
+                break
+    if best_state is not None:
+        model.load_state_dict(best_state)
     return model, history
