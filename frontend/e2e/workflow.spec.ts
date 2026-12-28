@@ -91,3 +91,28 @@ test("WebGL failure keeps a readable 2D fallback", async ({ page }) => {
     }),
   ).toBeVisible();
 });
+
+test("supervised benchmark, checkpoint inference and simulation", async ({page}) => {
+  await page.goto("/");
+  await page.getByRole("button", {name:"Run guided example"}).click();
+  await page.getByRole("button", {name:"Use supervised benchmark"}).click();
+  await expect(page.getByText(/Supervised training · separate/)).toBeVisible();
+  const submit = async (name: string) => {
+    const response = page.waitForResponse(r => r.url().endsWith("/runs") && r.request().method()==="POST");
+    await page.getByRole("button", {name,exact:true}).click();
+    const r = await response;
+    expect(r.status()).toBe(202);
+    return (await r.json()).id;
+  };
+  const id = await submit("Train benchmark");
+  await expect(page.getByRole("heading",{name:"Held-out benchmark scores"})).toBeVisible();
+  await page.getByRole("combobox",{name:"Checkpoint",exact:true}).selectOption(id);
+  await expect(page.getByRole("button",{name:"Blade inference"})).toBeDisabled();
+  const replay = await submit("Benchmark inference");
+  await expect(page.getByText(replay, {exact:true}).first()).toBeVisible();
+  await expect(page.getByText("completed",{exact:true}).first()).toBeVisible();
+  await page.evaluate(() => {location.hash="simulation"});
+  const simulation = await submit("Run simulation");
+  await expect(page.getByText(simulation, {exact:true}).first()).toBeVisible();
+  await expect(page.getByText(/Stored frame/)).toBeVisible();
+});
