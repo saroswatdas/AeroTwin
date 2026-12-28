@@ -96,3 +96,27 @@ def test_supervised_benchmark_binding_and_loss():
     assert result['status'] == 'completed' and result['metrics']['data_version']
     events = client.get(f'/api/v1/runs/{run["id"]}/events').json()
     assert any('supervised' in event for event in events)
+
+
+def test_preprocessed_training_evaluation():
+    project = create_project()
+    dataset = client.post(f"/api/v1/projects/{project}/datasets/benchmark").json()
+    path = f"/api/v1/projects/{project}/runs"
+    response = client.post(path, json={"kind": "benchmark_train", "dataset_id": dataset["id"],
+        "config": {"pinn": {"epochs": 4, "collocation": 8, "data_weight": 1}}})
+    assert response.status_code == 202
+    rid = response.json()["id"]
+    execute(rid)
+    result = client.get(f"/api/v1/runs/{rid}").json()
+    assert result["status"] == "completed", result
+    m = result["metrics"]
+    assert (m["training_samples"], m["validation_samples"], m["test_samples"]) == (40640,5120,5376)
+    events = client.get(f"/api/v1/runs/{rid}/events").json()
+    best = min((e for e in events if "validation_mse" in e), key=lambda e:e["validation_mse"])
+    assert m["best_epoch"] == best["epoch"]
+    assert abs(m["validation_mse"] - best["validation_mse"]) < 1e-6
+    assert m["test_rmse"] >= 0 and m["test_r2"] is not None
+    checkpoint = client.post(path, json={"kind":"benchmark_inference","checkpoint_run_id":rid}).json()
+    execute(checkpoint["id"])
+    replay = client.get("/api/v1/runs/" + checkpoint["id"]).json()
+    assert replay["metrics"]["rmse"] == m["rmse"]
