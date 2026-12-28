@@ -1,14 +1,14 @@
 # AeroTwin | Windows quick start
 
-Extract the entire ZIP to a new location, for example D:\AeroTwin-Updated. Open the inner AeroTwin folder that contains START.cmd in VS Code. Keep your old working folder separate. This private development copy includes the Git history supplied in the original archive. Avoid sharing its .git folder publicly.
+Extract the ZIP into a new folder. Open AeroTwin-Sidebar.html directly to demonstrate thermal controls without installation. See DEMO.md for the review walkthrough.
 
 ## Run locally
 
 1. Install 64-bit Python 3.11 or 3.12 and Node.js LTS with npm. The first setup downloads dependencies including PyTorch. No GPU or external data download is needed for the example.
 2. Double-click START.cmd or run `.\START.cmd` in the VS Code PowerShell terminal. It prepares the virtual environment and frontend on first launch. Keep its window open. If the browser does not open, visit http://127.0.0.1:5173/ after the readiness message.
-3. Select **Run guided example**, then **Load 1,000-epoch preset**, then **Train benchmark**. The regular Train button otherwise uses a short physics-only configuration. Use supervised benchmark enables the data term with the current architecture.
-4. Watch Training monitor. After completion inspect Held-out benchmark scores. Select the same run in Checkpoint and choose Benchmark inference to replay the selected weights. Use Reports to export the run.
-5. For the blade, choose Simulation and Run simulation. That calculation uses a numerical solver. Train blade PINN separately for a learned prediction. Changing the material or boundary conditions requires a fresh matching blade checkpoint.
+3. Choose Set up project, create a project and use Run & save in Simulation.
+4. Open Training and choose Train blade PINN. Watch Training monitor and inspect results in Analysis.
+5. Choose a saved result in Simulation or download its artifacts in Export.
 6. Stop START.cmd with Ctrl+C. To repair a failed install, run `.\scripts\setup.cmd` from the root, then reopen START.cmd. Close any prior AeroTwin services using ports 8000 or 5173 first. The older scripts/start.ps1 route uses scripts/stop.ps1. Use only one launch method at a time.
 
 This is a local single-user research app. The 3D surface displays a 1D field. The notebook environment is separate. Do not install requirements-research.txt into the web environment. Datasets and model checkpoints are generated locally. No prior project database, private credentials or installed packages are bundled.

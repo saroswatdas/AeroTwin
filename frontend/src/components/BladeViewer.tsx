@@ -26,14 +26,24 @@ function color(v: number) {
   return palette[k].clone().lerp(palette[k + 1], f - k);
 }
 export default function BladeViewer({
+  layers = false,
+  span,
+  onSpan,
+  rotate = false,
   title = "Turbine blade",
   field,
   range,
 }: {
+  layers?: boolean;
+  span?: number;
+  onSpan?: (x: number) => void;
+  rotate?: boolean;
   title?: string;
   field?: Field | null;
   range?: [number, number];
 }) {
+  const state = useRef({ layers, span, onSpan, rotate });
+  state.current = { layers, span, onSpan, rotate };
   const host = useRef<HTMLDivElement>(null),
     orbitRef = useRef<OrbitControls | null>(null),
     rendererRef = useRef<THREE.WebGLRenderer | null>(null),
@@ -68,7 +78,7 @@ export default function BladeViewer({
     el.appendChild(renderer.domElement);
     const scene = new THREE.Scene(),
       camera = new THREE.PerspectiveCamera(39, 1, 0.1, 100);
-    camera.position.set(4.5, 3.1, 6.3);
+    camera.position.set(2.3, 2.95, 5.2);
     const orbit = new OrbitControls(camera, renderer.domElement);
     orbit.target.set(0, 1.55, 0);
     orbit.enableDamping = true;
@@ -145,6 +155,32 @@ export default function BladeViewer({
     const grid = new THREE.GridHelper(8, 20, 0x32495f, 0x24364a);
     grid.position.y = -0.15;
     scene.add(grid);
+    const slices = new THREE.Group();
+    const sheet = new THREE.PlaneGeometry(2.25, 1.18);
+    const tint = new THREE.MeshBasicMaterial({
+      transparent: true,
+      opacity: 0.08,
+      side: THREE.DoubleSide,
+      color: 0x6bdeff,
+      depthWrite: false,
+    });
+    const edges = new THREE.EdgesGeometry(sheet);
+    const line = new THREE.LineBasicMaterial({
+      color: 0x81dfff,
+      transparent: true,
+      opacity: 0.38,
+    });
+    for (let i = 0; i <= 8; i++) {
+      const plane = new THREE.Mesh(sheet, tint);
+      plane.rotation.x = -Math.PI / 2;
+      plane.position.set(0.12, 0.25 + (2.85 * i) / 8, 0);
+      plane.add(new THREE.LineSegments(edges, line));
+      slices.add(plane);
+    }
+    const markerMat = new THREE.LineBasicMaterial({ color: 0xffcd78 });
+    const marker = new THREE.LineSegments(edges, markerMat);
+    marker.rotation.x = -Math.PI / 2;
+    scene.add(slices, marker);
     const onClick = (event: MouseEvent) => {
       const bounds = renderer.domElement.getBoundingClientRect(),
         mouse = new THREE.Vector2(
@@ -157,6 +193,10 @@ export default function BladeViewer({
       if (hit) {
         const span = Math.max(0, Math.min(1, (hit.point.y - 0.25) / 2.85)),
           current = fieldRef.current;
+        if (state.current.onSpan) {
+          state.current.onSpan(span);
+          return;
+        }
         setProbe(
           `span ${(span * 100).toFixed(1)}%${current ? ` · ${current.values[Math.round(span * (current.values.length - 1))].toFixed(2)} ${current.units}` : ""}`,
         );
@@ -177,6 +217,10 @@ export default function BladeViewer({
     let frame = 0;
     const loop = () => {
       frame = requestAnimationFrame(loop);
+      slices.visible = state.current.layers;
+      marker.visible = state.current.span !== undefined;
+      marker.position.set(0.12, 0.25 + 2.85 * (state.current.span ?? 0), 0);
+      orbit.autoRotate = state.current.rotate;
       orbit.update();
       renderer.render(scene, camera);
     };
@@ -185,6 +229,11 @@ export default function BladeViewer({
       cancelAnimationFrame(frame);
       observer.disconnect();
       renderer.domElement.removeEventListener("click", onClick);
+      sheet.dispose();
+      tint.dispose();
+      edges.dispose();
+      line.dispose();
+      markerMat.dispose();
       orbit.dispose();
       geometry.dispose();
       material.dispose();
@@ -302,10 +351,11 @@ export default function BladeViewer({
         <div ref={host} className="canvas-host" />
         {fallback && (
           <div className="viewer-error">
-            3D unavailable. Stored field tables and plots remain accessible when a run is selected.
+            3D unavailable. Stored field tables and plots remain accessible when
+            a run is selected.
           </div>
         )}
-        <div className="viewport-tag">PROCEDURAL DISPLAY MESH · SPAN ↑</div>
+        <div className="viewport-tag">ROOT → TIP · 1D SPAN</div>
         {mode === "thermal" && field && (
           <div className="legend">
             <span>{field.units}</span>

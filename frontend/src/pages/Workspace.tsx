@@ -1,3 +1,5 @@
+import Scores from "../components/Scores";
+import Studio from "../components/Studio";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { ArrowRight, Download, Play, Plus, Save, Trash2 } from "lucide-react";
 import BladeViewer from "../components/BladeViewer";
@@ -70,7 +72,7 @@ export default function Workspace(props: Props) {
     [frame, setFrame] = useState(0),
     [field, setField] = useState<Field | null>(null),
     [matrices, setMatrices] = useState<Matrix[]>([]),
-    [lossEvents,setLossEvents] = useState<LossEvent[]>([]),
+    [lossEvents, setLossEvents] = useState<LossEvent[]>([]),
     [playing, setPlaying] = useState(false),
     [speed, setSpeed] = useState(1),
     [datasets, setDatasets] = useState<
@@ -81,14 +83,24 @@ export default function Workspace(props: Props) {
         summary: Record<string, unknown>;
       }[]
     >([]),
-    [datasetPreview,setDatasetPreview]=useState(''),
+    [datasetPreview, setDatasetPreview] = useState(""),
     [datasetId, setDatasetId] = useState(""),
     [checkpoint, setCheckpoint] = useState("");
+  useEffect(() => {
+    setMessage("");
+    setPlaying(false);
+    setComponent("prediction");
+    setFrame(0);
+  }, [page]);
   const currentRuns = runs.filter((r) => r.project_id === projectId);
-  const trained = currentRuns.find(r => r.id === checkpoint && r.status === "completed");
-  const bladeMatches = trained?.kind === "blade_train" &&
+  const trained = currentRuns.find(
+    (r) => r.id === checkpoint && r.status === "completed",
+  );
+  const bladeMatches =
+    trained?.kind === "blade_train" &&
     (Object.keys(config.blade) as (keyof Config["blade"])[]).every(
-      key => config.blade[key] === trained.config.blade[key]);
+      (key) => config.blade[key] === trained.config.blade[key],
+    );
   useEffect(() => {
     setDatasetId("");
     setCheckpoint("");
@@ -96,24 +108,37 @@ export default function Workspace(props: Props) {
     setPlaying(false);
   }, [projectId]);
   const availableRuns =
-    page === "simulation" || page === "twin"
-      ? currentRuns.filter((r) => r.kind.startsWith("blade"))
-      : currentRuns;
+    page === "validation" || page === "results"
+      ? currentRuns.filter(
+          (r) =>
+            r.status === "completed" &&
+            (r.kind.endsWith("_train") || r.kind.endsWith("_inference")),
+        )
+      : page === "simulation" || page === "twin"
+        ? currentRuns.filter((r) => r.kind.startsWith("blade"))
+        : currentRuns;
   const selected =
     availableRuns.find((r) => r.id === selectedId) || availableRuns[0];
   useEffect(() => {
     if (selected?.status === "completed" && message.startsWith("Run "))
-      setMessage("Run completed. Stored fields and exports are ready.");
+      setMessage(
+        "Run completed. Select the saved field in Simulation or open Export.",
+      );
   }, [selected?.status, message]);
   useEffect(() => {
-    let active=true;
+    let active = true;
     setLossEvents([]);
-    if (!selected || !selected.kind.endsWith('train')) return;
-    api<Array<LossEvent & {id:number}>>(`/runs/${selected.id}/events`).then(items=>{
-      if(active)setLossEvents(items.filter(item=>typeof item.epoch==='number'));
-    }).catch(()=>{});
-    return ()=>{active=false};
-  },[selected?.id,selected?.status,selected?.progress.epoch]);
+    if (!selected || !selected.kind.endsWith("train")) return;
+    api<Array<LossEvent & { id: number }>>(`/runs/${selected.id}/events`)
+      .then((items) => {
+        if (active)
+          setLossEvents(items.filter((item) => typeof item.epoch === "number"));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [selected?.id, selected?.status, selected?.progress.epoch]);
   useEffect(() => {
     if (!selectedId && runs[0]) setSelectedId(runs[0].id);
   }, [runs, selectedId]);
@@ -202,14 +227,32 @@ export default function Workspace(props: Props) {
   }
   async function prepareBenchmark(research: boolean) {
     try {
-      const d = await api<{id:string}>(`/projects/${projectId}/datasets/benchmark`, json({}));
-      setDatasets(await api<typeof datasets>(`/projects/${projectId}/datasets`));
+      const d = await api<{ id: string }>(
+        `/projects/${projectId}/datasets/benchmark`,
+        json({}),
+      );
+      setDatasets(
+        await api<typeof datasets>(`/projects/${projectId}/datasets`),
+      );
       setDatasetId(d.id);
-      setConfig({...config, pinn: research
-        ? {...defaults.pinn, epochs:1000, layers:3, width:64, learning_rate:0.001, collocation:512, data_weight:1}
-        : {...config.pinn, data_weight:config.pinn.data_weight || 1}});
-      setMessage("Benchmark ready. Click Train benchmark to start.");
-    } catch(e) { setMessage((e as Error).message); }
+      setConfig({
+        ...config,
+        pinn: research
+          ? {
+              ...defaults.pinn,
+              epochs: 1000,
+              layers: 3,
+              width: 64,
+              learning_rate: 0.001,
+              collocation: 512,
+              data_weight: 1,
+            }
+          : { ...config.pinn, data_weight: config.pinn.data_weight || 1 },
+      });
+      setMessage("Example ready. Click Train example to start.");
+    } catch (e) {
+      setMessage((e as Error).message);
+    }
   }
   async function submit(kind: string) {
     if (!projectId) {
@@ -221,10 +264,17 @@ export default function Workspace(props: Props) {
         `/projects/${projectId}/runs`,
         json({
           kind,
-          config: kind === "benchmark_train" ? config :
-            {...config, pinn: {...config.pinn, data_weight: 0}},
-          checkpoint_run_id: kind.endsWith("_inference") ? checkpoint : undefined,
-          dataset_id: kind === "benchmark_train" && config.pinn.data_weight > 0 ? datasetId : undefined,
+          config:
+            kind === "benchmark_train"
+              ? config
+              : { ...config, pinn: { ...config.pinn, data_weight: 0 } },
+          checkpoint_run_id: kind.endsWith("_inference")
+            ? checkpoint
+            : undefined,
+          dataset_id:
+            kind === "benchmark_train" && config.pinn.data_weight > 0
+              ? datasetId
+              : undefined,
         }),
       );
       setSelectedId(r.id);
@@ -291,17 +341,43 @@ export default function Workspace(props: Props) {
       {selected.metrics.test_rmse != null && (
         <section aria-label="Benchmark scores">
           <h3>Held-out benchmark scores</h3>
-          <p>Checkpoint from epoch {selected.metrics.best_epoch} of {selected.metrics.epochs_run}. Validation selects the weights. Test scores use separate times.</p>
-          <div className="table-wrap"><table>
-            <thead><tr><th>Metric</th><th>Validation</th><th>Test</th></tr></thead>
-            <tbody>{["mae","rmse","r2","relative_l2","max_abs","samples"].map(key =>
-              <tr key={key}><td>{key.toUpperCase().replace("_"," ")}</td>
-                {["validation","test"].map(group => {
-                  const v = selected.metrics[group+"_"+key];
-                  return <td key={group}>{typeof v === "number" ? key==="samples" ? v : v.toPrecision(5) : "—"}</td>;
-                })}
-              </tr>)}</tbody>
-          </table></div>
+          <p>
+            Checkpoint from epoch {selected.metrics.best_epoch} of{" "}
+            {selected.metrics.epochs_run}. Validation selects the weights. Test
+            scores use separate times.
+          </p>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Metric</th>
+                  <th>Validation</th>
+                  <th>Test</th>
+                </tr>
+              </thead>
+              <tbody>
+                {["mae", "rmse", "r2", "relative_l2", "max_abs", "samples"].map(
+                  (key) => (
+                    <tr key={key}>
+                      <td>{key.toUpperCase().replace("_", " ")}</td>
+                      {["validation", "test"].map((group) => {
+                        const v = selected.metrics[group + "_" + key];
+                        return (
+                          <td key={group}>
+                            {typeof v === "number"
+                              ? key === "samples"
+                                ? v
+                                : v.toPrecision(5)
+                              : "—"}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ),
+                )}
+              </tbody>
+            </table>
+          </div>
           <h3>Regular grid and run details</h3>
         </section>
       )}
@@ -314,18 +390,20 @@ export default function Workspace(props: Props) {
         <dd>{selected.status}</dd>
         <dt>Created</dt>
         <dd>{new Date(selected.created_at).toLocaleString()}</dd>
-        {Object.entries(selected.metrics).filter(([k]) => !/^(validation|test)_/.test(k)).map(([k, v]) => (
-          <Fragment key={k}>
-            <dt>{k}</dt>
-            <dd>
-              {v === null
-                ? "undefined"
-                : typeof v === "number"
-                  ? v.toPrecision(5)
-                  : v}
-            </dd>
-          </Fragment>
-        ))}
+        {Object.entries(selected.metrics)
+          .filter(([k]) => !/^(validation|test)_/.test(k))
+          .map(([k, v]) => (
+            <Fragment key={k}>
+              <dt>{k}</dt>
+              <dd>
+                {v === null
+                  ? "undefined"
+                  : typeof v === "number"
+                    ? v.toPrecision(5)
+                    : v}
+              </dd>
+            </Fragment>
+          ))}
       </dl>
       {selected.error && <Notice>{selected.error}</Notice>}
       {selected.status === "running" && (
@@ -449,6 +527,7 @@ export default function Workspace(props: Props) {
                   const p = await api<Project>("/projects", json({ name }));
                   setProjectId(p.id);
                   setName("");
+                  go("simulation");
                 });
               }}
             >
@@ -546,6 +625,7 @@ export default function Workspace(props: Props) {
         <>
           <Panel
             title="Project datasets"
+            sub="These files support data exploration. Blade training uses physics and boundary conditions."
             action={
               <button
                 className="btn primary compact"
@@ -560,13 +640,13 @@ export default function Workspace(props: Props) {
                   })
                 }
               >
-                Prepare analytic benchmark
+                Prepare example dataset
               </button>
             }
           >
             <p>
-              Benchmark CSV and NPZ represent one analytic experiment: 256
-              spatial × 201 temporal samples, normalized and dimensionless.
+              Example CSV and NPZ represent one analytic experiment: 256 spatial
+              × 201 temporal samples, normalized and dimensionless.
             </p>
             {datasets.map((d) => (
               <div className="project-row" key={d.id}>
@@ -576,14 +656,44 @@ export default function Workspace(props: Props) {
                 </small>
                 <button
                   className="btn ghost compact"
-                  onClick={async()=>{try{setDatasetPreview(JSON.stringify(await api(`/datasets/${d.id}/preview`),null,2))}catch(e){setMessage((e as Error).message)}}}
+                  onClick={async () => {
+                    try {
+                      setDatasetPreview(
+                        JSON.stringify(
+                          await api(`/datasets/${d.id}/preview`),
+                          null,
+                          2,
+                        ),
+                      );
+                    } catch (e) {
+                      setMessage((e as Error).message);
+                    }
+                  }}
                 >
                   Preview
                 </button>
-                <button className="icon-btn" aria-label={`Delete dataset ${d.name}`} onClick={()=>{if(confirm(`Delete dataset ${d.name}? Referenced datasets cannot be deleted.`))action(async()=>{await api(`/datasets/${d.id}`,{method:'DELETE'});setDatasets(await api(`/projects/${projectId}/datasets`))})}}><Trash2 size={15}/></button>
+                <button
+                  className="icon-btn"
+                  aria-label={`Delete dataset ${d.name}`}
+                  onClick={() => {
+                    if (
+                      confirm(
+                        `Delete dataset ${d.name}? Referenced datasets cannot be deleted.`,
+                      )
+                    )
+                      action(async () => {
+                        await api(`/datasets/${d.id}`, { method: "DELETE" });
+                        setDatasets(
+                          await api(`/projects/${projectId}/datasets`),
+                        );
+                      });
+                  }}
+                >
+                  <Trash2 size={15} />
+                </button>
               </div>
             ))}
-            {datasetPreview&&<pre className="console">{datasetPreview}</pre>}
+            {datasetPreview && <pre className="console">{datasetPreview}</pre>}
           </Panel>
           <Panel
             title="Import CSV or numeric NPZ"
@@ -866,8 +976,8 @@ export default function Workspace(props: Props) {
           <Notice>
             Automatic differentiation computes the PDE residual. Initial and
             boundary losses use independently sampled points. Evaluation uses a
-            regular comparison grid. Set a positive data loss weight and select a
-            benchmark dataset for supervised training.
+            regular comparison grid. Set a positive data loss weight and select
+            a benchmark dataset for supervised training.
           </Notice>
         </>
       );
@@ -875,48 +985,38 @@ export default function Workspace(props: Props) {
     case "training":
       body = (
         <>
-          <div className="grid two">
-            <Panel
-              title="Benchmark PINN"
-              sub="Real PyTorch training against analytic heat equation"
+          <Panel
+            title="Train a blade PINN"
+            sub="Learn heat transfer from the physics equation, the initial temperature and the two fixed ends."
+          >
+            <p>
+              {config.blade.root} K root · {config.blade.hot_tip} K tip ·{" "}
+              {config.blade.duration} seconds · {config.pinn.epochs} epochs
+            </p>
+            <details>
+              <summary>Network settings and loss weights</summary>
+              <Inputs section="pinn" {...{ config, setConfig }} />
+            </details>
+            <button
+              className="btn primary"
+              disabled={!projectId || !online}
+              onClick={() => submit("blade_train")}
             >
-              <button
-                className="btn primary"
-                disabled={!projectId}
-                onClick={() => submit("benchmark_train")}
-              >
-                <Play size={16} /> Train benchmark
-              </button>
-              <button className="btn ghost" disabled={!projectId}
-                onClick={() => prepareBenchmark(false)}>Use supervised benchmark</button>
-              <button className="btn ghost" disabled={!projectId}
-                onClick={() => prepareBenchmark(true)}>Load 1,000-epoch preset</button>
-              <p>{config.pinn.epochs} epochs · {config.pinn.layers} × {config.pinn.width} tanh · {config.pinn.collocation} points per epoch</p>
-              <p>{config.pinn.data_weight > 0 && datasetId ?
-                "Supervised training · separate validation and test times" :
-                config.pinn.data_weight > 0 ? "Select a benchmark dataset first." : "Physics-only training"}</p>
-            </Panel>
-            <Panel
-              title="Blade PINN"
-              sub="Scaled dimensional PDE; compare against 1D numerical solver"
-            >
-              <button
-                className="btn primary"
-                disabled={!projectId}
-                onClick={() => submit("blade_train")}
-              >
-                <Play size={16} /> Train blade PINN
-              </button>
-            </Panel>
-          </div>
+              <Play size={16} /> Train blade PINN
+            </button>
+          </Panel>
           <Panel
             title="Saved checkpoint inference"
             sub="Weights loaded from a completed run; blade inputs must match"
           >
             <label className="field">
               <span>Checkpoint</span>
-              {trained?.kind === "blade_train" && !bladeMatches &&
-                <small>Blade settings changed. Restore the training inputs or train again.</small>}
+              {trained?.kind === "blade_train" && !bladeMatches && (
+                <small>
+                  Blade settings changed. Restore the training inputs or train
+                  again.
+                </small>
+              )}
               <select
                 value={checkpoint}
                 onChange={(e) => setCheckpoint(e.target.value)}
@@ -937,23 +1037,46 @@ export default function Workspace(props: Props) {
             <div className="actions space-top">
               <button
                 className="btn ghost"
-                disabled={trained?.kind !== "benchmark_train"}
-                onClick={() => submit("benchmark_inference")}
-              >
-                Benchmark inference
-              </button>
-              <button
-                className="btn ghost"
                 disabled={!bladeMatches}
                 onClick={() => submit("blade_inference")}
               >
                 Blade inference
               </button>
+              {trained?.kind === "benchmark_train" && (
+                <button
+                  className="btn ghost"
+                  onClick={() => submit("benchmark_inference")}
+                >
+                  Example inference
+                </button>
+              )}
             </div>
           </Panel>
+          <details className="optional">
+            <summary>Optional · Train on the example heat equation</summary>
+            <p>This normalized dataset is separate from the blade model.</p>
+            <button
+              className="btn ghost"
+              disabled={!projectId}
+              onClick={() => prepareBenchmark(false)}
+            >
+              Prepare example
+            </button>{" "}
+            <button
+              className="btn primary"
+              disabled={
+                !projectId || (!datasetId && config.pinn.data_weight > 0)
+              }
+              onClick={() => submit("benchmark_train")}
+            >
+              Train example
+            </button>
+          </details>
           <Panel title="Training monitor" action={runPicker}>
             {runDetails}
-            {selected?.kind.endsWith('_train') && <LossChart events={lossEvents}/>}
+            {selected?.kind.endsWith("_train") && (
+              <LossChart events={lossEvents} />
+            )}
             {selected?.status === "completed" &&
               selected.kind.endsWith("_train") && (
                 <button className="btn ghost" onClick={() => go("validation")}>
@@ -966,95 +1089,27 @@ export default function Workspace(props: Props) {
       break;
     case "simulation":
       body = (
-        <>
-          <div className="simulation-layout">
-            <BladeViewer title="Thermal simulation viewport" field={field} />
-            <Panel
-              title="Simulation inspector"
-              sub="1D spanwise model · projected onto 3D"
-            >
-              <div className="inspector-fields">
-                <Inputs section="blade" {...{ config, setConfig }} />
-              </div>
-              <div className="actions space-top">
-                <button
-                  className="btn primary"
-                  disabled={!projectId}
-                  onClick={() => submit("blade_simulation")}
-                >
-                  <Play size={16} /> Run simulation
-                </button>
-              </div>
-              {runPicker}
-              {selected &&
-                JSON.stringify(selected.config.blade) !==
-                  JSON.stringify(config.blade) && (
-                  <Notice>
-                    Inputs changed. This field belongs to the previous
-                    configuration; run again to update it.
-                  </Notice>
-                )}
-              {runDetails}
-            </Panel>
-          </div>
-          {field && (
-            <Panel
-              title={`Stored frame · ${field.method} · ${field.time.toFixed(2)} ${field.units === "K" ? "s" : "normalized time"}`}
-            >
-              <div className="scrubber">
-                <button
-                  className="btn ghost compact"
-                  onClick={() => setPlaying(!playing)}
-                >
-                  {playing ? "Pause" : "Play"}
-                </button>
-                <button
-                  className="btn ghost compact"
-                  onClick={() => setFrame(Math.max(0, frame - 1))}
-                >
-                  −1
-                </button>
-                <input
-                  aria-label="Time frame"
-                  type="range"
-                  min="0"
-                  max={field.frames - 1}
-                  value={frame}
-                  onChange={(e) => setFrame(Number(e.target.value))}
-                />
-                <button
-                  className="btn ghost compact"
-                  onClick={() =>
-                    setFrame(Math.min(field.frames - 1, frame + 1))
-                  }
-                >
-                  +1
-                </button>
-                <select
-                  aria-label="Playback speed"
-                  value={speed}
-                  onChange={(e) => setSpeed(Number(e.target.value))}
-                >
-                  <option value=".5">0.5×</option>
-                  <option value="1">1×</option>
-                  <option value="2">2×</option>
-                </select>
-              </div>
-              <p>
-                Range: {Math.min(...field.values).toFixed(2)}–
-                {Math.max(...field.values).toFixed(2)} {field.units} · Run{" "}
-                {field.run_id}
-              </p>
-              <Plot field={field} />
-            </Panel>
-          )}
-        </>
+        <Studio
+          key={projectId}
+          config={config}
+          setConfig={setConfig}
+          runs={currentRuns}
+          save={() => submit("blade_simulation")}
+          enabled={online && !!projectId}
+          analyze={() => go("validation")}
+          manage={() => go("projects")}
+        />
       );
       break;
     case "results":
     case "validation":
+      if (!availableRuns.length) {
+        body = <Scores />;
+        break;
+      }
       body = (
         <>
+          {matrices.length === 3 && <Scores matrices={matrices} />}
           <Panel title={pageNames[page]} action={runPicker}>
             {runDetails}
             {field && (
@@ -1101,7 +1156,23 @@ export default function Workspace(props: Props) {
               })}
             </div>
           )}
-          {matrices.length === 3 && <Panel title="Matching time-slice comparison"><TimeSlice prediction={matrices[0]} reference={matrices[1]} frame={frame}/><input type="range" aria-label="Comparison time frame" min="0" max={matrices[0].time.length-1} value={Math.min(frame,matrices[0].time.length-1)} onChange={e=>setFrame(Number(e.target.value))}/></Panel>}
+          {matrices.length === 3 && (
+            <Panel title="Matching time-slice comparison">
+              <TimeSlice
+                prediction={matrices[0]}
+                reference={matrices[1]}
+                frame={frame}
+              />
+              <input
+                type="range"
+                aria-label="Comparison time frame"
+                min="0"
+                max={matrices[0].time.length - 1}
+                value={Math.min(frame, matrices[0].time.length - 1)}
+                onChange={(e) => setFrame(Number(e.target.value))}
+              />
+            </Panel>
+          )}
           {selected?.kind.startsWith("blade") && <BladeViewer field={field} />}{" "}
           {exports}
         </>
@@ -1273,8 +1344,7 @@ export default function Workspace(props: Props) {
                 Prepare the benchmark dataset and train the benchmark PINN.
               </li>
               <li>
-                Inspect the prediction, analytic reference, error and
-                metrics.
+                Inspect the prediction, analytic reference, error and metrics.
               </li>
               <li>
                 Run the blade numerical simulation; train the separate blade
@@ -1320,30 +1390,38 @@ export default function Workspace(props: Props) {
     <div className="page">
       <div className="page-heading">
         <div>
-          <div className="eyebrow">AEROTWIN / RESEARCH</div>
-          <h1>{pageNames[page]}</h1>
-          <p>
-            {online ? "API connected" : "API offline"} ·{" "}
-            {projectId
-              ? projects.find((p) => p.id === projectId)?.name
-              : "No project selected"}
-          </p>
+          <div className="eyebrow">PINN WORKSPACE</div>
+          <h1>{page==="validation"?"Model analysis":pageNames[page]}</h1>
+          <small>
+            {online ? "Connected" : "Local preview"} ·{" "}
+            {page === "simulation"
+              ? "Explore temperature from root to tip"
+              : page === "validation"
+                ? "Compare predictions with reference values"
+                : page === "reports"
+                  ? "Download files from a saved run"
+                  : page === "datasets"
+                    ? "Inspect data before training"
+                    : "Thermal modelling"}
+          </small>
         </div>
-        <select
-          className="project-switcher"
-          aria-label="Current project"
-          value={projectId}
-          onChange={(e) => setProjectId(e.target.value)}
-        >
-          <option value="">Select project</option>
-          {projects.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
+        {online && (
+          <select
+            className="project-switcher"
+            aria-label="Current project"
+            value={projectId}
+            onChange={(e) => setProjectId(e.target.value)}
+          >
+            <option value="">Select project</option>
+            {projects.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        )}
       </div>
-      {error && (
+      {error && page !== "simulation" && (
         <div className="notice" role="alert">
           {error}{" "}
           <button className="btn ghost compact" onClick={refresh}>
@@ -1355,6 +1433,17 @@ export default function Workspace(props: Props) {
         <div className="notice" role="status">
           {message}
         </div>
+      )}
+      {!projectId && page !== "projects" && page !== "simulation" && (
+        <Notice>
+          {online ? (
+            <button className="btn primary" onClick={() => go("projects")}>
+              Create a project
+            </button>
+          ) : (
+            "Start AeroTwin with START.cmd to use the backend."
+          )}
+        </Notice>
       )}
       {body}
     </div>

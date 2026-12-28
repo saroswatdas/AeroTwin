@@ -108,7 +108,7 @@ export function Inputs({
             value={(config[section] as unknown as Record<string, number>)[key]}
             onChange={(e) => {
               const value = e.target.valueAsNumber;
-              if (Number.isFinite(value))
+              if (Number.isFinite(value) && value >= min && value <= max)
                 setConfig({
                   ...config,
                   [section]: { ...config[section], [key]: value },

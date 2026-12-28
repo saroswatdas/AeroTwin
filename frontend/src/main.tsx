@@ -16,3 +16,4 @@ createRoot(root).render(
     <App />
   </React.StrictMode>,
 );
+import "./lab.css";

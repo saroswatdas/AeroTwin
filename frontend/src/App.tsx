@@ -12,7 +12,7 @@ import {
   type Run,
 } from "./api";
 function route(): Page | "landing" {
-  const hash = location.hash.slice(1);
+  const hash = location.hash.slice(1) || "simulation";
   return Object.prototype.hasOwnProperty.call(pageNames, hash)
     ? (hash as Page)
     : "landing";
@@ -29,11 +29,12 @@ export default function App() {
     [online, setOnline] = useState(false),
     [error, setError] = useState("");
   const go = (p: Page | "landing") => {
-    location.hash = p === "landing" ? "" : p;
+    location.hash = p === "landing" ? "landing" : p;
     setPage(p);
     window.scrollTo(0, 0);
   };
   async function refresh() {
+    if (location.protocol === "file:") return;
     try {
       const p = await api<{ items: Project[] }>("/projects");
       setProjects(p.items);

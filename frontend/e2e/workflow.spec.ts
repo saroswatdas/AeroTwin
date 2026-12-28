@@ -5,34 +5,33 @@ import { resolve } from "node:path";
 test("guided project, numerical run, exports, responsive layouts and offline recovery", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/#landing");
   await page.getByRole("button", { name: "Run guided example" }).click();
   await expect(
     page.getByRole("heading", { name: "Training", exact: true }),
   ).toBeVisible();
   await page.goto("/#simulation");
+  const save = page.getByRole("button", { name: "Run & save" });
+  const queued = page.waitForResponse(
+    (r) => r.url().endsWith("/runs") && r.request().method() === "POST",
+  );
+  await save.click();
+  const run = (await (await queued).json()).id;
+  const source = page.getByLabel("Display source");
   await expect(
-    page.getByRole("button", { name: "Run simulation" }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Run simulation" }).click();
-  await expect(
-    page.getByText("completed", { exact: true }).first(),
-  ).toBeVisible();
-  await expect(page.getByText(/Stored frame/)).toBeVisible();
-  const firstRun = await page
-    .getByRole("combobox", { name: "Selected run" })
-    .inputValue();
+    source.locator("option[value='" + run + "/prediction']"),
+  ).toHaveCount(1);
+  await source.selectOption(run + "/prediction");
+  await expect(page.getByText(/Saved field/)).toBeVisible();
   await page.reload();
-  await expect(page.getByText(/Stored frame/)).toBeVisible();
-  expect(
-    await page.getByRole("combobox", { name: "Selected run" }).inputValue(),
-  ).toBe(firstRun);
-  await page.getByRole("spinbutton", { name: "Span length (m)" }).fill("-1");
-  await page.getByRole("button", { name: "Run simulation" }).click();
-  await expect(
-    page.getByRole("status").filter({ hasText: /greater than 0|greater_than/ }),
-  ).toBeVisible();
-  await page.getByRole("spinbutton", { name: "Span length (m)" }).fill("0.12");
+  await source.selectOption(run + "/prediction");
+  await expect(page.getByText(/Saved field/)).toBeVisible();
+  await source.selectOption("");
+  await page.getByText("Material & geometry").click();
+  const length = page.getByRole("spinbutton", { name: "Span length (m)" });
+  await length.fill("-1");
+  await expect(length).toHaveValue("0.12");
+  await page.getByText("Material & geometry").click();
   const output = resolve("..", "runtime", "qa");
   mkdirSync(output, { recursive: true });
   for (const [width, height] of [
@@ -63,10 +62,10 @@ test("guided project, numerical run, exports, responsive layouts and offline rec
   expect((await pdfPromise).suggestedFilename()).toMatch(/aerotwin-.*\.pdf/);
   await page.route("**/api/v1/projects", (route) => route.abort());
   await page.reload();
-  await expect(page.getByText(/API offline/).first()).toBeVisible();
+  await expect(page.getByText(/Local preview/).first()).toBeVisible();
   await page.unroute("**/api/v1/projects");
   await page.getByRole("button", { name: "Retry" }).click();
-  await expect(page.getByText(/API connected/).first()).toBeVisible();
+  await expect(page.getByText(/Connected/).first()).toBeVisible();
 });
 
 test("WebGL failure keeps a readable 2D fallback", async ({ page }) => {
@@ -83,36 +82,55 @@ test("WebGL failure keeps a readable 2D fallback", async ({ page }) => {
   });
   await page.goto("/");
   await expect(
-    page.getByText("3D unavailable. Stored field tables and plots remain accessible when a run is selected."),
+    page.getByText(
+      "3D unavailable. Stored field tables and plots remain accessible when a run is selected.",
+    ),
   ).toBeVisible();
   await expect(
     page.getByRole("heading", {
-      name: "Explore how heat moves through a turbine blade.",
+      name: "Thermal setup",
     }),
   ).toBeVisible();
 });
 
-test("supervised benchmark, checkpoint inference and simulation", async ({page}) => {
-  await page.goto("/");
-  await page.getByRole("button", {name:"Run guided example"}).click();
-  await page.getByRole("button", {name:"Use supervised benchmark"}).click();
-  await expect(page.getByText(/Supervised training · separate/)).toBeVisible();
+test("supervised benchmark, checkpoint inference and simulation", async ({
+  page,
+}) => {
+  await page.goto("/#landing");
+  await page.getByRole("button", { name: "Run guided example" }).click();
+  await page.getByText(/Optional · Train/).click();
+  await page.getByRole("button", { name: "Prepare example" }).click();
+  await expect(page.getByText(/Example ready/)).toBeVisible();
   const submit = async (name: string) => {
-    const response = page.waitForResponse(r => r.url().endsWith("/runs") && r.request().method()==="POST");
-    await page.getByRole("button", {name,exact:true}).click();
+    const response = page.waitForResponse(
+      (r) => r.url().endsWith("/runs") && r.request().method() === "POST",
+    );
+    await page.getByRole("button", { name, exact: true }).click();
     const r = await response;
     expect(r.status()).toBe(202);
     return (await r.json()).id;
   };
-  const id = await submit("Train benchmark");
-  await expect(page.getByRole("heading",{name:"Held-out benchmark scores"})).toBeVisible();
-  await page.getByRole("combobox",{name:"Checkpoint",exact:true}).selectOption(id);
-  await expect(page.getByRole("button",{name:"Blade inference"})).toBeDisabled();
-  const replay = await submit("Benchmark inference");
-  await expect(page.getByText(replay, {exact:true}).first()).toBeVisible();
-  await expect(page.getByText("completed",{exact:true}).first()).toBeVisible();
-  await page.evaluate(() => {location.hash="simulation"});
-  const simulation = await submit("Run simulation");
-  await expect(page.getByText(simulation, {exact:true}).first()).toBeVisible();
-  await expect(page.getByText(/Stored frame/)).toBeVisible();
+  const id = await submit("Train example");
+  await expect(
+    page.getByRole("heading", { name: "Held-out benchmark scores" }),
+  ).toBeVisible();
+  await page
+    .getByRole("combobox", { name: "Checkpoint", exact: true })
+    .selectOption(id);
+  await expect(
+    page.getByRole("button", { name: "Blade inference" }),
+  ).toBeDisabled();
+  const replay = await submit("Example inference");
+  await expect(page.getByText(replay, { exact: true }).first()).toBeVisible();
+  await expect(
+    page.getByText("completed", { exact: true }).first(),
+  ).toBeVisible();
+  await page.evaluate(() => {
+    location.hash = "simulation";
+  });
+  const simulation = await submit("Run & save");
+  await page
+    .getByLabel("Display source")
+    .selectOption(simulation + "/prediction");
+  await expect(page.getByText(/Saved field/)).toBeVisible();
 });

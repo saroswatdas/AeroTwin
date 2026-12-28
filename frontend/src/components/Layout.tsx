@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import {
-  ArrowUpRight,
+  Download,
   BookOpen,
   Box,
   BrainCircuit,
@@ -80,7 +80,7 @@ export function Logo() {
       </svg>
       <div>
         <strong>AeroTwin</strong>
-        <small>THERMAL RESEARCH WORKSTATION</small>
+        <small>THERMAL LAB</small>
       </div>
     </div>
   );
@@ -99,94 +99,75 @@ export default function Layout({
   theme: string;
 }) {
   const [open, setOpen] = useState(false);
+  function visit(p: Page) {
+    setOpen(false);
+    go(p);
+  }
   return (
-    <div className={`app-shell ${theme === "light" ? "light" : ""}`}>
-      <aside className={`sidebar ${open ? "open" : ""}`}>
-        <button className="brand-button" onClick={home}>
-          <Logo />
-        </button>
+    <div
+      className="lab rail-layout"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") setOpen(false);
+      }}
+    >
+      <button
+        className="menu-toggle"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        aria-label="Workspace menu"
+      >
+        <Menu size={20} />
+      </button>
+      {open && (
         <button
-          className="mobile-close icon-btn"
-          aria-label="Close navigation"
+          aria-label="Dismiss navigation"
+          className="veil"
+          onClick={() => setOpen(false)}
+        />
+      )}
+      <aside className={"rail" + (open ? " visible" : "")}>
+        <button
+          aria-label="Close menu"
+          className="menu-close"
           onClick={() => setOpen(false)}
         >
           <X size={18} />
         </button>
-        <div className="workspace-label">
-          <span className="workspace-avatar">AT</span>
-          <div>
-            <b>Research workspace</b>
-            <small>Single-user · Local CPU</small>
-          </div>
-        </div>
-        <nav>
-          {groups.map((group) => (
-            <div className="nav-group" key={group.name}>
-              <p>{group.name}</p>
-              {group.items.map(([id, label, Icon]) => (
-                <button
-                  key={id}
-                  className={`nav-item ${id === page ? "active" : ""}`}
-                  aria-current={page === id ? "page" : undefined}
-                  onClick={() => {
-                    go(id);
-                    setOpen(false);
-                  }}
-                >
-                  <Icon size={17} />
-                  <span>{label}</span>
-                  {id === page && <i />}
-                </button>
-              ))}
-            </div>
+        <button className="brand-button" onClick={() => visit("simulation")}>
+          <Logo />
+        </button>
+        <div className="rail-label">Workspace</div>
+        <nav aria-label="Workspace">
+          {(
+            [
+              ["simulation", "Simulation", Orbit],
+              ["datasets", "Dataset", Database],
+              ["training", "Training", BrainCircuit],
+              ["validation", "Analysis", BarChart3],
+              ["reports", "Export", Download],
+            ] as [Page, string, LucideIcon][]
+          ).map(([id, label, I]) => (
+            <button
+              key={id}
+              aria-current={page === id ? "page" : undefined}
+              onClick={() => visit(id)}
+            >
+              <I size={17} />
+              {label}
+            </button>
           ))}
         </nav>
-        <div className="side-foot">
-          <span className="avatar">A</span>
-          <div>
-            <b>AeroTwin</b>
-            <small>Local workstation</small>
-          </div>
-          <button
-            className="icon-btn"
-            aria-label="Documentation"
-            onClick={() => go("docs")}
-          >
-            <CircleHelp size={18} />
-          </button>
-        </div>
-      </aside>
-      {open && (
         <button
-          className="scrim"
-          aria-label="Close menu"
-          onClick={() => setOpen(false)}
-        />
-      )}
-      <div className="main-shell">
-        <header className="topbar">
-          <button
-            className="mobile-menu icon-btn"
-            aria-label="Open navigation"
-            onClick={() => setOpen(true)}
-          >
-            <Menu size={20} />
-          </button>
-          <div className="breadcrumbs">
-            Workspace <span>/</span> <b>{pageNames[page]}</b>
-          </div>
-          <div className="top-actions">
-            <button className="btn ghost compact" onClick={home}>
-              Home <ArrowUpRight size={14} />
-            </button>
-          </div>
-        </header>
-        <main className="content">{children}</main>
-        <footer className="statusbar">
-          <span>Local research workflow</span>
-          <span>SI blade model · Dimensionless benchmark</span>
-        </footer>
-      </div>
+          className="projects-btn"
+          title="Manage projects"
+          aria-label="Manage projects"
+          onClick={() => visit("projects")}
+        >
+          <FolderOpen size={18} />
+          Projects
+        </button>
+      </aside>
+      {children}
     </div>
   );
 }

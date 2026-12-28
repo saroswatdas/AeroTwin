@@ -21,7 +21,7 @@ beforeEach(() => {
     clear: () => values.clear(),
   });
   vi.stubGlobal("scrollTo", vi.fn());
-  location.hash = "";
+  location.hash = "#landing";
 });
 afterEach(() => {
   cleanup();
@@ -71,7 +71,7 @@ it("reopens the guided benchmark without duplicating the project or dataset", as
   render(<App />);
   fireEvent.click(screen.getByRole("button", { name: "Run guided example" }));
   await screen.findByRole("heading", { name: "Training" });
-  location.hash = "";
+  location.hash = "#landing";
   window.dispatchEvent(new HashChangeEvent("hashchange"));
   await screen.findByRole("button", { name: "Run guided example" });
   fireEvent.click(screen.getByRole("button", { name: "Run guided example" }));
