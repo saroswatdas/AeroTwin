@@ -14,6 +14,7 @@ import torch
 from sqlalchemy import select, update
 from .db import Session, Run, Dataset, Event, ARTIFACTS, HEARTBEAT, initialize
 from .science import blade_solve, metrics
+from scripts.preprocess_data import prepare, SPLIT_SEED
 from .pinn import train, predict, network
 
 
@@ -30,7 +31,28 @@ def canceled(run_id):
         return bool(db.get(Run, run_id).cancel_requested)
 
 
+def tensors(frame):
+    return (torch.tensor(frame[["x", "time"]].to_numpy(), dtype=torch.float32),
+            torch.tensor(frame[["temperature"]].to_numpy(), dtype=torch.float32))
+
+
+@torch.no_grad()
+def evaluate_dataset(model, frame):
+    model.eval()
+    inputs, _ = tensors(frame)
+    pred = torch.cat([model(batch) for batch in inputs.split(2048)]).numpy().ravel()
+    if not np.isfinite(pred).all():
+        raise ValueError("Invalid model output")
+    target = frame.temperature.to_numpy(dtype=float)
+    result = metrics(pred, target)
+    mse = float(np.mean((pred - target)**2))
+    variance = float(np.var(target))
+    result.update(mse=mse, r2=1 - mse / variance if variance else None)
+    return result
+
+
 def execute(run_id):
+    parts = None
     with Session() as db:
         run = db.get(Run, run_id)
         kind, config = run.kind, json.loads(run.config)
@@ -44,7 +66,7 @@ def execute(run_id):
             event(run_id, {"step": "solver_complete", "frames": len(t)})
         else:
             if kind.endswith("_train"):
-                supervised = None
+                supervised = validation = None
                 if config["pinn"].get("data_weight", 0):
                     with Session() as db:
                         dataset = db.get(Dataset, config["dataset_id"])
@@ -53,10 +75,14 @@ def execute(run_id):
                         if hashlib.sha256(Path(dataset.path).read_bytes()).hexdigest() != config["data_version"]:
                             raise ValueError("Training dataset changed after run submission")
                         frame = pd.read_csv(dataset.path, usecols=["x", "time", "temperature"])
-                    frame = frame[(frame.x > 0) & (frame.x < 1)]
-                    supervised = (torch.tensor(frame[["x", "time"]].to_numpy(), dtype=torch.float32),
-                                  torch.tensor(frame[["temperature"]].to_numpy(), dtype=torch.float32))
-                model, history = train(config, kind, lambda p: event(run_id, p), lambda: canceled(run_id), supervised)
+                    parts = prepare(frame)
+                    train_frame = parts["train"].query("0 < x < 1")
+                    if train_frame.empty:
+                        raise ValueError("No interior training points")
+                    supervised = tensors(train_frame)
+                    validation = tensors(parts["validation"])
+                    event(run_id, {"step": "dataset_prepared", "training_samples": len(train_frame)})
+                model, history = train(config, kind, lambda p: event(run_id, p), lambda: canceled(run_id), supervised, validation)
                 if model is None:
                     with Session.begin() as db:
                         db.get(Run, run_id).status = "canceled"
@@ -80,6 +106,13 @@ def execute(run_id):
             x, t, pred, ref = predict(model, "benchmark_train" if kind.startswith("benchmark") else "blade_train", config)
             np.savez(folder / "field.npz", x=x, t=t, prediction=pred, reference=ref, error=np.abs(pred-ref))
             result = metrics(pred, ref)
+            if parts is not None:
+                result.update(training_samples=len(train_frame), split_seed=SPLIT_SEED,
+                              best_epoch=history[-1]["best_epoch"], epochs_run=history[-1]["epoch"],
+                              stop_reason="validation plateau" if history[-1]["early_stopped"] else "epoch limit")
+                for name in ("validation", "test"):
+                    scores = evaluate_dataset(model, parts[name])
+                    result.update({f"{name}_{k}": v for k, v in scores.items()})
             result.update({"device": "cpu", "parameters": sum(p.numel() for p in model.parameters()),
                            "seed": config["pinn"]["seed"], "data_version": config.get("data_version"),
                            "reference": "analytic heat equation" if kind.startswith("benchmark") else "implicit 1D finite difference"})
