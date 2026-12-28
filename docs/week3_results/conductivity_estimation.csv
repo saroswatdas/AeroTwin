@@ -1,0 +1,2 @@
+Initial Conductivity,Actual Conductivity,Estimated Conductivity,Absolute Error,Relative Error (%),Training Epochs,Training Time (s),Noise STD (K)
+10.0,20.0,19.024545669555664,0.9754543304443359,4.87727165222168,5000,74.15147759999672,1.0
