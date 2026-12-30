@@ -1,0 +1,513 @@
+/* Inspection workspace */
+.lab.rail-layout {
+  background: #080e16;
+  font-family: Inter, "Segoe UI", Arial, sans-serif;
+}
+.rail-layout .rail {
+  background: #0c141f;
+  border-color: #1d2b39;
+}
+.rail .brand strong {
+  letter-spacing: -0.7px;
+}
+.rail-layout .rail nav button[aria-current] {
+  background: linear-gradient(90deg, #123440, #11252f);
+  box-shadow: inset 3px 0 #51e1fb;
+  border-color: #163745;
+}
+.rail nav button[aria-current]:after {
+  display: none;
+}
+.rail-layout .page.cockpit {
+  padding: 0 0 28px;
+  width: calc(100% - 36px);
+}
+.cockpit .page-heading {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 16px;
+  margin: 0;
+  min-height: 70px;
+  flex-wrap: wrap;
+}
+.cockpit .page-heading small,
+.cockpit .page-heading .eyebrow {
+  display: none;
+}
+.cockpit .page-heading h1 {
+  font-size: 23px;
+  margin: 0;
+  letter-spacing: -0.7px;
+}
+.cockpit .labStatus {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #a5b7ca;
+  margin-left: auto;
+}
+.labStatus i {
+  width: 7px;
+  height: 7px;
+  background: #49d8ae;
+  border-radius: 100%;
+  box-shadow: 0 0 0 4px #12332f;
+}
+.rail-layout .cockpit .studio {
+  gap: 14px;
+}
+.cockpit .stage,
+.cockpit .desk,
+.cockpit .scope {
+  border: 1px solid #233142;
+  border-radius: 14px;
+  background: #0f1824;
+}
+.cockpit .stage {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.cockpit .viewer:not(:fullscreen) {
+  display: contents;
+}
+.cockpit .stage .viewer .panel-head {
+  padding: 12px 16px;
+  min-height: 66px;
+  background: #101b29;
+  border-bottom: 1px solid #253446;
+}
+.cockpit .panel-head h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  margin: 0 0 4px;
+}
+.cockpit .panel-head h3 svg {
+  color: #65dff7;
+}
+.cockpit .panel-head small {
+  font-size: 11px;
+  color: #91a8c1;
+}
+.cockpit .viewer .view-tools {
+  gap: 6px;
+}
+.cockpit .modes button,
+.cockpit .drive {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 550;
+  padding: 8px 11px;
+}
+.cockpit .modes button[aria-pressed="true"] {
+  background: #193d51;
+  color: #80edff;
+  box-shadow: inset 0 0 0 1px #265772;
+}
+.cockpit .icon-btn,
+.camdock button {
+  color: #bfccda;
+  background: #111e2d;
+  border: 1px solid #2b394a;
+  display: inline-grid;
+  place-items: center;
+  width: 33px;
+  height: 33px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.cockpit button:hover {
+  filter: brightness(1.2);
+}
+.cockpit button:focus-visible {
+  outline: 2px solid #5fdcf3;
+  outline-offset: 2px;
+}
+.rail-layout .cockpit .stage .viewport {
+  height: clamp(365px, calc(100dvh - 384px), 820px);
+  background: radial-gradient(
+    ellipse at 49% 46%,
+    #314358,
+    #192b40 44%,
+    #0c1725 78%,
+    #0a1420
+  );
+  position: relative;
+}
+.cockpit .fanbar {
+  position: absolute;
+  bottom: 12px;
+  left: 14px;
+  right: 14px;
+  background: none;
+  border: none;
+  padding: 0;
+  pointer-events: none;
+  gap: 6px;
+}
+.cockpit .fanbar > * {
+  pointer-events: auto;
+}
+.cockpit .fanbar .modes,
+.cockpit .drive,
+.camdock {
+  background: #0b1522ee;
+  border: 1px solid #344457;
+  box-shadow: 0 3px 14px #0003;
+  border-radius: 9px;
+}
+.cockpit .fanbar small {
+  font-size: 11px;
+  letter-spacing: 0.3px;
+}
+.cockpit .drive {
+  padding: 10px 14px;
+}
+.camdock {
+  position: absolute;
+  left: 15px;
+  top: calc(50% - 80px);
+  display: grid;
+  padding: 3px;
+}
+.camdock button {
+  background: none;
+  border: 0;
+  border-radius: 5px;
+  width: 34px;
+  height: 36px;
+}
+.camdock button:hover {
+  background: #1b3648;
+  color: #84ebff;
+}
+.cockpit .axes,
+.cockpit .viewport-tag {
+  display: none;
+}
+.cockpit .stage .viewer-hint {
+  top: 14px;
+  left: 16px;
+  bottom: auto;
+  background: none;
+  padding: 0;
+  color: #a1b4c9;
+  font-size: 11px;
+  transform: none;
+}
+.cockpit .viewer .legend {
+  background: #091424d9;
+  border: 1px solid #2d4356;
+  padding: 10px;
+  border-radius: 9px;
+}
+.cockpit .stage .timeline {
+  order: 2;
+  margin: 0;
+  padding: 10px 17px;
+  background: #0c1622;
+  border-block: 1px solid #243344;
+  font-size: 12px;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.cockpit .timeline output {
+  color: #66ddfa;
+  min-width: 55px;
+}
+.cockpit .stage .reads {
+  order: 3;
+  background: #101b28;
+  padding: 14px 5px;
+}
+.rail-layout .cockpit .stage .reads > div {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 4px 10px;
+  justify-content: center;
+  align-items: baseline;
+  text-align: left;
+}
+.cockpit .reads > div > span:first-child {
+  grid-column: 1/-1;
+  color: #aebed1;
+  font-size: 12px;
+}
+.rail-layout .cockpit .reads strong {
+  font-size: 21px;
+  font-weight: 550;
+}
+.cockpit .baseline {
+  order: 4;
+  border-top: 1px solid #233244;
+  background: #0e1824;
+  padding: 9px 18px;
+}
+.cockpit .baseline button {
+  padding: 7px 10px;
+}
+.cockpit .field-fallback {
+  order: 5;
+  background: #0d1620;
+  border-top: 1px solid #213244;
+  padding: 9px 18px;
+  color: #a7bed4;
+  font-size: 12px;
+}
+.cockpit summary {
+  cursor: pointer;
+}
+.cockpit .tools {
+  padding: 16px;
+}
+.cockpit .tool-picker button {
+  font-size: 12px;
+}
+.cockpit .tools .dial.tune {
+  margin: 16px 0;
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  gap: 9px;
+  color: #c1d1e2;
+  font-size: 13px;
+}
+.tune output {
+  justify-self: end;
+  white-space: nowrap;
+  color: #91a9c1 !important;
+  font-variant-numeric: tabular-nums;
+}
+.cockpit .tune input[type="number"] {
+  background: #09121e;
+  border: 1px solid #2c4056;
+  padding: 5px 6px;
+  text-align: right;
+  font:
+    600 13px ui-monospace,
+    monospace;
+  color: #edf7ff;
+  width: 68px;
+  border-radius: 6px;
+  appearance: textfield;
+}
+.tune input[type="number"]::-webkit-inner-spin-button {
+  appearance: none;
+}
+.tune input[type="range"],
+.timeline input[type="range"] {
+  width: 100%;
+  height: 4px;
+  cursor: pointer;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+}
+.tune input[type="range"] {
+  grid-column: 1/-1;
+  appearance: none;
+  border-radius: 10px;
+  margin: 3px 0;
+}
+.tune input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  height: 12px;
+  width: 12px;
+  border-radius: 50%;
+  background: #6ce2fb;
+  box-shadow: 0 0 0 3px #123947;
+}
+.cockpit .tools .actions {
+  display: flex;
+  margin: 16px 0 10px;
+}
+.cockpit .tools .btn.primary {
+  flex: 1;
+  justify-content: center;
+  background: #55d7f4;
+  font-weight: 600;
+}
+.cockpit .tools .csv {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  align-items: center;
+  color: #b4d6e9;
+  padding: 8px;
+}
+.cockpit .tools details {
+  border-block: 1px solid #223345;
+  padding: 14px 0;
+}
+.cockpit .stage .viewer:fullscreen {
+  display: block;
+  overflow: auto;
+}
+.rail-layout .cockpit .viewer:fullscreen .viewport {
+  height: calc(100dvh - 106px);
+}
+@media (max-width: 1100px) {
+  .cockpit .modes button svg {
+    display: none;
+  }
+  .cockpit .viewer .panel-head small {
+    display: none;
+  }
+  .cockpit .fanbar small {
+    display: none;
+  }
+  .cockpit .modes button {
+    padding: 8px;
+  }
+  .cockpit .panel-head h3 {
+    font-size: 14px;
+  }
+}
+@media (max-width: 990px) {
+  .cockpit .page-heading {
+    min-height: 78px;
+  }
+}
+@media (max-width: 680px) {
+  .rail-layout .page.cockpit {
+    width: calc(100% - 20px);
+  }
+  .cockpit .page-heading h1 {
+    font-size: 20px;
+  }
+  .cockpit .stage .viewer .panel-head {
+    padding: 10px;
+    gap: 8px;
+  }
+  .cockpit .viewer .view-tools {
+    width: 100%;
+    gap: 4px;
+    justify-content: space-between;
+  }
+  .cockpit .modes {
+    margin: 0;
+  }
+  .cockpit .modes button {
+    padding: 7px;
+    font-size: 11px;
+  }
+  .cockpit .fanbar {
+    left: 8px;
+    right: 8px;
+    justify-content: center;
+  }
+  .cockpit .drive {
+    padding: 9px;
+    font-size: 11px;
+  }
+  .cockpit .stage .viewer-hint {
+    display: none;
+  }
+  .camdock {
+    top: 6px;
+    left: 8px;
+    display: flex;
+    padding: 1px;
+  }
+  .camdock button {
+    height: 30px;
+    width: 32px;
+  }
+  .rail-layout .cockpit .stage .viewport {
+    height: clamp(350px, 102vw, 510px);
+  }
+  .rail-layout .cockpit .stage .reads > div {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+  }
+  .rail-layout .cockpit .stage .reads strong {
+    font-size: 15px;
+  }
+  .cockpit .baseline {
+    padding: 10px;
+    justify-content: center;
+  }
+  .cockpit .viewer .legend {
+    padding: 5px;
+  }
+  .cockpit .stage .timeline {
+    padding: 9px;
+    gap: 6px;
+  }
+  .cockpit .viewer .panel-head small {
+    display: block;
+  }
+  .cockpit .panel-head > div:first-child {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+}
+@media (max-width: 680px) {
+  .rail-layout .cockpit .page-heading {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding-left: 47px;
+  }
+  .cockpit .labStatus {
+    font-size: 11px;
+  }
+  .cockpit .page-heading .project-switcher {
+    max-width: 100%;
+  }
+  .cockpit .stage .viewer .legend {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 34px;
+    top: 6px;
+    right: 7px;
+    padding: 4px 7px;
+    font-size: 10px;
+  }
+  .cockpit .viewer .legend .legend-body {
+    display: flex;
+    flex-direction: column;
+    width: 112px;
+    height: 23px;
+    gap: 3px;
+  }
+  .cockpit .viewer .legend .thermal-bar {
+    height: 5px;
+    width: 100%;
+    min-height: 0;
+    background: linear-gradient(
+      to right,
+      #2532df,
+      #008dff,
+      #00dadd,
+      #62ec6a,
+      #ffe22c,
+      #ff8216,
+      #ef2416
+    );
+  }
+  .cockpit .viewer .legend-body > div:last-child {
+    display: flex;
+    flex-direction: row-reverse;
+    width: 100%;
+    justify-content: space-between;
+    line-height: 1;
+  }
+  .cockpit .legend > span {
+    margin: 0;
+  }
+  .cockpit .legend-body span {
+    font-size: 9px;
+  }
+}

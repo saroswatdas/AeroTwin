@@ -1,6 +1,6 @@
 # AeroTwin | Windows quick start
 
-Extract the ZIP into a new folder. Open AeroTwin-Sidebar.html directly to demonstrate thermal controls without installation. See DEMO.md for the review walkthrough.
+Extract the ZIP into a new folder. Open AeroTwin-Preview.html directly to demonstrate thermal controls without installation. See DEMO.md for the review walkthrough.
 
 ## Run locally
 
@@ -29,41 +29,28 @@ Set-Location ..
 
 For the browser tests run START.cmd in another window. In frontend run `npx.cmd playwright install chromium` and then `npm.cmd run test:e2e`. This creates a guided example and test runs in the active workspace.
 
-## Commit one file at a time
 
-The supplied branch is om at fcdf617. The following edits are unstaged. No changes have been pushed. Start with `git status -sb`, `git remote -v`, then `git fetch origin`. If origin/om has moved, compare with `git log --oneline --left-right HEAD...origin/om` and reconcile the changes before pushing. Never force-push this snapshot.
+## Fan inspection
 
-For the first file run these commands from the root. Repeat with the path and message from each subsequent row. Check that your staged diff contains exactly the intended change.
+Use the floating camera controls to face the fan directly, restore perspective or zoom. Enter an exact value beside a slider and press Enter to apply it. In the standalone file, Replay simulation starts at zero. Use START.cmd for saved projects and training.
 
-```powershell
-git add -- scripts/preprocess_data.py
-git diff --cached --stat
-git commit -m "Validate analytical heat data and separate time groups" -- scripts/preprocess_data.py
-```
+The default Full fan view shows 20 swept blades, a rotating spinner, a stationary inlet and outlet guide vanes. Select Spin rotor to turn the shaft independently of the camera. Drag to orbit or use Fit view to reset the camera. Turbine blade shows a separate detailed example of a turbine airfoil.
 
-| Order | File | Suggested commit message |
-|---|---|---|
-| 1 | scripts/preprocess_data.py | Validate analytical heat data and separate time groups |
-| 2 | tests/test_preprocessing.py | Test invalid observations and reproducible splits |
-| 3 | backend/pinn.py | Select validation checkpoints and stabilize gradient updates |
-| 4 | backend/worker.py | Train on interior samples and measure held-out errors |
-| 5 | tests/test_api.py | Verify split sizes and replay the selected checkpoint |
-| 6 | backend/main.py | Export complete experiment metrics and settings to PDF |
-| 7 | frontend/src/pages/Workspace.tsx | Add supervised training controls and guard incompatible inference |
-| 8 | frontend/e2e/workflow.spec.ts | Exercise training, inference and simulation in Chromium |
-| 9 | scripts/setup.cmd | Install and verify Windows application dependencies |
-| 10 | scripts/setup.ps1 | Route PowerShell setup through the shared installer |
-| 11 | scripts/launch.py | Monitor local services and open the app when ready |
-| 12 | START.cmd | Add the Windows launch shortcut |
-| 13 | docs/benchmark-verification.json | Record CPU verification runs and model settings |
-| 14 | START-HERE.md | Document local setup and verification |
+1. Select Pin current in the live preview to remember a temperature profile and time. The initial snapshot is pinned automatically.
+2. Adjust the tip temperature or scrub the timeline. The viewport switches to Thermal and the numbers below it show the live minimum, mean and maximum and their signed differences from the pinned snapshot. The two views share a color scale.
+3. Select View snapshot to see the pinned field in the viewport. The metrics and charts still track the live case. Select Show live view to return. Pinning is temporary and lasts until the Simulation screen is closed.
+4. Click a blade surface to inspect its radius. A gold ring marks the corresponding span on all blades. The separate turbine view uses a gold plane.
 
-After reviewing the commits, run `git status -sb` and `git push origin om` if the remote is compatible and you have write access. If a file was already applied in your own checkout, skip that file. No need to create empty commits.
+All blades share one computed 1D span profile. The fan is illustrative. It does not simulate rotational speed, airflow, independent blade faults or casing heat transfer. The rotor animation is independent of simulation time. Darkened blade edges aid visual separation. Use the probe or data table for exact values.
 
-## Reading the results
+## Turbine blade inspection
 
-The worker verifies the original dataset hash and rebuilds the split in memory. To inspect CSV copies, run `.\.venv\Scripts\python.exe scripts\generate_heat_data.py` then `.\.venv\Scripts\python.exe scripts\preprocess_data.py`. These optional exports do not override the worker's source.
+Open the extracted AeroTwin-Preview.html in Chrome or Edge with hardware acceleration enabled. The standalone preview computes the transient field locally. Project storage, training and reports require START.cmd.
 
-The 201 benchmark times are shuffled with seed 42 and grouped into 160 training, 20 validation and 21 test times. Of 40,960 training rows, 40,640 are interior points. Boundary conditions have their own loss. Validation MSE selects weights at recorded intervals. Only the selected weights are scored on the test times. This measures interpolation in the analytical benchmark. It does not verify forecasting, unseen materials or real turbines.
+- Realistic shows an illustrative rotor blade with a twisted airfoil, cooling marks and a fir-tree attachment. It is a display model with fixed proportions.
+- Thermal shows the solver or selected saved field along the span in kelvin. The attachment is outside the model. The cooling marks are visual details only.
+- Mesh shows the display triangles. The solver uses a separate one-dimensional grid.
+- Drag to orbit, right-drag to pan, scroll to zoom and click the airfoil to open the inspector. The reset camera button restores the initial framing.
+- Use Play to advance time. Export displayed data saves the full field as CSV.
 
-See docs/benchmark-verification.json for two runs on Linux, Python 3.12, CPU PyTorch 2.10.0. The 1,000-epoch run selected epoch 920. Test RMSE was 0.00200423 and test relative L2 was 0.8717%. The regular comparison grid and team notebook experiments use different sample sets. Floating point results and selected epochs may vary across machines.
+This package builds on AeroTwin-Blade-Studio.zip. Keep your existing local database, models and Git checkout separate.

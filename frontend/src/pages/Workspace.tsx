@@ -1387,7 +1387,7 @@ export default function Workspace(props: Props) {
       break;
   }
   return (
-    <div className="page">
+    <div className={page==="simulation"?"page cockpit":"page"}>
       <div className="page-heading">
         <div>
           <div className="eyebrow">PINN WORKSPACE</div>
@@ -1405,6 +1405,7 @@ export default function Workspace(props: Props) {
                     : "Thermal modelling"}
           </small>
         </div>
+        {page==="simulation"&&<div className="labStatus"><i/>{online?"Connected":"Local preview"}</div>}
         {online && (
           <select
             className="project-switcher"

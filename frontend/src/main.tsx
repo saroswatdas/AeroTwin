@@ -17,3 +17,4 @@ createRoot(root).render(
   </React.StrictMode>,
 );
 import "./lab.css";
+import "./inspection.css";

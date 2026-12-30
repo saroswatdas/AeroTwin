@@ -133,7 +133,7 @@ export default function Studio({
   analyze: () => void;
   manage: () => void;
 }) {
-  const [layers, show] = useState(true),
+  const [layers, show] = useState(false),
     [rotate, spin] = useState(false),
     [span, probe] = useState(0.875);
   const [source, choose] = useState(""),
@@ -147,6 +147,7 @@ export default function Studio({
     (r) => r.kind.startsWith("blade") && r.status === "completed",
   );
   useEffect(() => {
+    compare(false);
     let active = true;
     load(undefined);
     warn("");
@@ -165,6 +166,7 @@ export default function Studio({
       active = false;
     };
   }, [source]);
+  useEffect(() => compare(false), [c]);
   const m = stored || local,
     n = m.time.length - 1,
     k = Math.min(frame, n),
@@ -202,8 +204,34 @@ export default function Studio({
     method: "1D",
     provenance: stored
       ? "Saved field · " + source.slice(0, 8)
-      : "1D numerical preview projected onto a 3D blade",
+      : "Live preview · 1D span projection",
   };
+  const [base, pin] = useState(() => ({
+    c,
+    time: m.time[k],
+    values: y,
+    range,
+  }));
+  const [before, compare] = useState(false);
+  const delta = (d: number, unit = "K") => (
+    <span className={"change " + (d >= 0.05 ? "up" : d <= -0.05 ? "down" : "")}>
+      {d >= 0.05 ? "+" : ""}
+      {Math.abs(d) < 0.05 ? "0.0" : d.toFixed(1)} {unit}
+    </span>
+  );
+  const live = !source;
+  const lookingBack = live && before;
+  const display = lookingBack
+    ? {
+        ...field,
+        values: base.values,
+        time: base.time,
+        coordinates: base.values.map(
+          (_, i) => (base.c.length * i) / (base.values.length - 1),
+        ),
+        provenance: "Pinned snapshot · " + base.time.toFixed(1) + " s",
+      }
+    : field;
   const [inspect, toggle] = useState(false);
   const busy = runs.find(
     (r) =>
@@ -214,25 +242,66 @@ export default function Studio({
       <div className="instrument">
         <div className="stage">
           <BladeViewer
+            thermalSignal={
+              String(k) + "/" + JSON.stringify(c) + "/" + lookingBack
+            }
+            range={
+              live
+                ? [
+                    Math.min(range[0], base.range[0]),
+                    Math.max(range[1], base.range[1]),
+                  ]
+                : range
+            }
             layers={layers}
             rotate={rotate}
-            span={index / (y.length - 1)}
+            span={inspect ? index / (y.length - 1) : undefined}
             onSpan={(x) => {
+              compare(false);
               probe(x);
               toggle(true);
             }}
-            title={label + " field"}
-            field={field}
+            title={err ? "Absolute error" : "Blade inspection"}
+            field={display}
           />
+          {live && (
+            <div className="baseline">
+              <span>
+                Reference · <b>{base.time.toFixed(1)} s</b>
+              </span>
+              <div>
+                <button
+                  aria-pressed={lookingBack}
+                  onClick={() => {
+                    play(false);
+                    compare(!before);
+                  }}
+                >
+                  {lookingBack ? "Show live view" : "View snapshot"}
+                </button>{" "}
+                <button
+                  disabled={lookingBack}
+                  onClick={() => pin({ c, time: m.time[k], values: y, range })}
+                >
+                  Pin current
+                </button>
+              </div>
+            </div>
+          )}
           <div className="reads">
             {[
-              ["Minimum", Math.min(...y)],
-              ["Mean", mean[k]],
-              ["Maximum", Math.max(...y)],
-            ].map(([t, v]) => (
+              ["Minimum", Math.min(...y), Math.min(...base.values)],
+              [
+                "Mean",
+                mean[k],
+                base.values.reduce((a, b) => a + b, 0) / base.values.length,
+              ],
+              ["Maximum", Math.max(...y), Math.max(...base.values)],
+            ].map(([t, v, old]) => (
               <div key={t}>
-                {t}
+                <span>{t}</span>
                 <strong>{Number(v).toFixed(1)} K</strong>
+                {live && delta(Number(v) - Number(old))}
               </div>
             ))}
           </div>
@@ -241,7 +310,10 @@ export default function Studio({
             <button
               className="icon-btn"
               aria-label={playing ? "Pause" : "Play"}
-              onClick={() => play(!playing)}
+              onClick={() => {
+                compare(false);
+                play(!playing);
+              }}
             >
               {playing ? <Pause size={17} /> : <Play size={17} />}
             </button>
@@ -254,6 +326,7 @@ export default function Studio({
               value={k}
               onChange={(e) => {
                 play(false);
+                compare(false);
                 seek(+e.target.value);
               }}
             />
@@ -291,11 +364,10 @@ export default function Studio({
           </button>
         </div>
         <div className="settings-body" hidden={inspect}>
-          <p>Adjust the blade and gas temperatures to see how heat spreads.</p>{" "}
           <label className="field">
-            Display source
+            Data source
             <select value={source} onChange={(e) => choose(e.target.value)}>
-              <option value="">Live numerical preview</option>
+              <option value="">Live · 1D heat solver</option>
               {list.map((r) =>
                 (r.kind === "blade_simulation"
                   ? ["prediction"]
@@ -328,13 +400,50 @@ export default function Studio({
                   ["duration", "Duration", 5, 600],
                 ] as const
               ).map(([id, name, min, max]) => (
-                <label className="dial" key={id}>
+                <div className="dial tune" key={id}>
                   {name}
                   <output>
-                    {c[id]} {id === "duration" ? "s" : "K"}
+                    {c[id] !== base.c[id] && (
+                      <>
+                        {delta(
+                          c[id] - base.c[id],
+                          id === "duration" ? "s" : "K",
+                        )}{" "}
+                        ·{" "}
+                      </>
+                    )}
+                    <input
+                      key={String(c[id])}
+                      type="number"
+                      aria-label={name + " value"}
+                      min={min}
+                      max={max}
+                      defaultValue={c[id]}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") e.currentTarget.blur();
+                        if (e.key === "Escape") {
+                          e.currentTarget.value = String(c[id]);
+                          e.currentTarget.blur();
+                        }
+                      }}
+                      onBlur={(e) => {
+                        const x = e.currentTarget.valueAsNumber;
+                        if (Number.isFinite(x) && x >= min && x <= max)
+                          setConfig({ ...config, blade: { ...c, [id]: x } });
+                        else e.currentTarget.value = String(c[id]);
+                      }}
+                    />{" "}
+                    {id === "duration" ? "s" : "K"}
                   </output>
                   <input
                     type="range"
+                    aria-label={name}
+                    style={{
+                      background:
+                        "linear-gradient(to right,#52d8f4 " +
+                        (100 * (c[id] - min)) / (max - min) +
+                        "%, #2a394b 0)",
+                    }}
                     min={Math.min(min, c[id])}
                     max={Math.max(max, c[id])}
                     value={c[id]}
@@ -345,7 +454,7 @@ export default function Studio({
                       })
                     }
                   />
-                </label>
+                </div>
               ))}
               <details>
                 <summary>Material & geometry</summary>
@@ -355,14 +464,30 @@ export default function Studio({
                 <button
                   className="btn primary"
                   disabled={!!busy}
-                  onClick={enabled ? save : manage}
+                  onClick={
+                    location.protocol === "file:"
+                      ? () => {
+                          compare(false);
+                          seek(0);
+                          play(true);
+                        }
+                      : enabled
+                        ? save
+                        : manage
+                  }
                 >
-                  <Save size={16} />
-                  {busy
-                    ? busy.status
-                    : enabled
-                      ? "Run & save"
-                      : "Set up project"}
+                  {location.protocol === "file:" ? (
+                    <Play size={16} />
+                  ) : (
+                    <Save size={16} />
+                  )}
+                  {location.protocol === "file:"
+                    ? "Replay simulation"
+                    : busy
+                      ? busy.status
+                      : enabled
+                        ? "Run & save"
+                        : "Set up project"}
                 </button>
                 <button
                   className="icon-btn"
@@ -390,7 +515,8 @@ export default function Studio({
               )
             }
           >
-            <Download size={15} /> Export displayed data
+            <Download size={15} />{" "}
+            {lookingBack ? "Export live data" : "Export displayed data"}
           </a>
         </div>
         <div className="inspector" hidden={!inspect}>
@@ -402,7 +528,7 @@ export default function Studio({
           </p>
           <section>
             <h4>Span probe</h4>
-            <p>Click the blade or move the gold plane to inspect a point.</p>
+            <p>Click a blade or move the gold marker to inspect the span.</p>
             <div className="probe">
               <strong>{y[index].toFixed(2)} K</strong>
               <small>
@@ -430,7 +556,7 @@ export default function Studio({
                 checked={layers}
                 onChange={(e) => show(e.target.checked)}
               />{" "}
-              Span planes
+              Span guides
             </label>
             <label>
               <input
@@ -438,7 +564,7 @@ export default function Studio({
                 checked={rotate}
                 onChange={(e) => spin(e.target.checked)}
               />{" "}
-              Auto rotate
+              Orbit camera
             </label>
           </section>
         </div>
