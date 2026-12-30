@@ -1,0 +1,12 @@
+Performance Metric,Value
+Total Trials,6.0
+Iterations per Trial,100.0
+Warm-up Duration (s),2.0
+Mean Speedup (x),3.888372621499292
+Median Speedup (x),4.34055584901745
+Minimum Speedup (x),1.4598355471220748
+Maximum Speedup (x),4.510631889645203
+Speedup Standard Deviation,1.1934659044732987
+Coefficient of Variation (%),30.693197917156358
+Mean CPU Median Latency (ms),3.6121083333333335
+Mean GPU Median Latency (ms),1.0981416666666666

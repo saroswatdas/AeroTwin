@@ -1,0 +1,9 @@
+Memory Metric,Value
+Model Parameters (MiB),0.03272247314453125
+Input Tensor (MiB),0.18555450439453125
+Output Tensor (MiB),0.09277725219726562
+Baseline Allocated (MiB),9.345703125
+Peak Allocated (MiB),21.40771484375
+Additional Inference Memory (MiB),12.06201171875
+Reserved Memory (MiB),42.0
+Peak Allocated VRAM (%),0.34846121663139906

@@ -1,0 +1,2 @@
+Total Predictions,Maximum Difference (K),Mean Difference (K),RMSE Difference (K),Tolerance (K),Checkpoint
+24321,0.000244140625,3.297569855931215e-05,4.9016856792150065e-05,0.01,inverse_pinn_model_20261228_232712.pth

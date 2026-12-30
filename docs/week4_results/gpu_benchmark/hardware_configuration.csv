@@ -1,0 +1,16 @@
+Hardware Parameter,Value
+Operating System,Windows
+Python Version,3.13.14
+PyTorch Version,2.11.0+cu128
+CPU,"Intel64 Family 6 Model 183 Stepping 1, GenuineIntel"
+Logical CPU Cores,16
+PyTorch CPU Threads,10
+CUDA Available,True
+PyTorch CUDA Version,12.8
+GPU,NVIDIA GeForce RTX 3050 6GB Laptop GPU
+GPU Count,1
+Compute Capability,8.6
+GPU Multiprocessors,20
+Total VRAM (GiB),6.0
+Available VRAM (GiB),5.04
+Random Seed,42
