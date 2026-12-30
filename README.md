@@ -96,6 +96,7 @@ The research notebooks should be executed in the following order.
 | 03_baseline_neural_network.ipynb | Supervised neural network training and evaluation |
 | 04_physics_informed_neural_network.ipynb | PINN training, physics verification and comparative evaluation |
 | 05_spatial_sampling.ipynb | Collocation point generation, spatial sampling, density analysis and coverage validation |
+| 06_inverse_pinn.ipynb | Inverse PINN development, thermal conductivity estimation, sensor validation and noise robustness analysis |
 
 Research notebook dependencies are maintained separately
 in `requirements-research.txt`.
@@ -157,6 +158,87 @@ reproducibility and invalid input handling.
 - [Coverage Analysis](docs/week2_results/sampling/sampling_coverage.png)
 - [Sampling Results](docs/week2_results/sampling/)
 
+### Inverse Physics-Informed Neural Network
+
+AeroTwin incorporates an inverse Physics-Informed Neural
+Network to estimate unknown thermal conductivity from
+sparse and noisy temperature measurements.
+
+The research implementation combines transient heat
+conduction, distributed convection, automatic
+differentiation and physics-informed optimization.
+
+#### Experimental Configuration
+
+| Parameter | Value |
+|---|---:|
+| Virtual temperature sensors | 8 |
+| Training sensors | 6 |
+| Validation sensors | 2 |
+| Total observations | 808 |
+| Training observations | 606 |
+| Validation observations | 202 |
+| Training epochs | 5,000 |
+| Warm-up epochs | 1,000 |
+| Trainable parameters | 8,578 |
+| Collocation points per epoch | 1,024 |
+| Simulation duration | 10 seconds |
+| Random seed | 42 |
+
+#### Thermal Conductivity Estimation
+
+| Metric | Result |
+|---|---:|
+| Initial conductivity | 10 W/(m·K) |
+| Reference conductivity | 20 W/(m·K) |
+| Estimated conductivity | 19.024546 W/(m·K) |
+| Absolute estimation error | 0.975454 W/(m·K) |
+| Relative estimation error | 4.8773% |
+
+#### Temperature Field Reconstruction
+
+| Metric | Result |
+|---|---:|
+| Reconstruction grid | 121 × 201 |
+| Total predictions | 24,321 |
+| MAE | 2.2093 K |
+| RMSE | 3.6125 K |
+| Relative L2 error | 0.5753% |
+| Maximum absolute error | 201.3013 K |
+| Predictions within 10 K | 99.17% |
+
+The largest reconstruction error occurred at the initial
+hot-tip boundary. From one second onward, the maximum
+absolute error was 14.3616 K.
+
+#### Noise Robustness Analysis
+
+| Noise Standard Deviation | Estimated k | Conductivity Error | Field L2 Error |
+|---|---:|---:|---:|
+| 0 K | 19.0204 | 4.8982% | 0.5649% |
+| 0.5 K | 18.9944 | 5.0278% | 0.5934% |
+| 1 K | 19.0245 | 4.8773% | 0.5753% |
+| 2 K | 19.0094 | 4.9531% | 0.5783% |
+| 5 K | 18.9135 | 5.4324% | 0.5794% |
+
+The full-field relative L2 error remained below 0.6%
+across all five noise levels in this single-seed experiment.
+
+#### Inverse PINN Research Resources
+
+- [Inverse PINN Notebook](notebooks/06_inverse_pinn.ipynb)
+- [Automated Tests](tests/test_inverse_pinn.py)
+- [Training Convergence](docs/week3_results/training_convergence.png)
+- [Temperature Reconstruction](docs/week3_results/temperature_reconstruction.png)
+- [Sensor Validation](docs/week3_results/sensor_validation.png)
+- [Noise Robustness](docs/week3_results/noise_robustness.png)
+- [Boundary Error Analysis](docs/week3_results/boundary_error_analysis.png)
+- [Complete Week 3 Results](docs/week3_results/)
+
+The inverse PINN currently operates through the research
+notebook. Integration with the interactive web application
+remains under development.
+
 ### Research Artifacts
 
 - [Model Documentation](models/README.md)
@@ -176,6 +258,8 @@ geometry validation remains future work.
 Under active development as part of the Data Science and Machine Learning Internship at Infotact Solutions.
 
 The application integrates numerical thermal simulation, physics-informed neural networks, scientific validation and interactive 3D visualization. Further accuracy optimization and scientific verification are in progress.
+
+Inverse parameter estimation has been demonstrated using synthetic temperature measurements. Current development focuses on improving boundary accuracy, extending noise robustness evaluation and integrating inverse modelling into the interactive thermal digital twin platform.
 
 ## Team Members
 
