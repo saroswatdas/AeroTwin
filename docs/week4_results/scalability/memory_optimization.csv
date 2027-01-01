@@ -1,0 +1,8 @@
+Performance Metric,Value
+Total Prediction Points,1000000.0
+Selected Batch Size,65536.0
+Full Batch Memory (MiB),503.5400390625
+Optimized Memory (MiB),33.0
+Memory Reduction (%),93.4464
+Median Latency Increase (%),12.577463176072555
+Throughput Retained (%),88.74959436040129
